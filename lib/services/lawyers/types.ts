@@ -1,0 +1,284 @@
+// lib/services/lawyers/types.ts
+
+export type UUID = string;
+
+export type PublicSubcategory = {
+  id: UUID;
+  title: string;
+  slug: string | null;
+};
+
+export type PublicCategory = {
+  id: UUID;
+  title: string;
+  slug: string | null;
+  subcategories: PublicSubcategory[];
+};
+
+export type PublicTaxonomyResponse = {
+  categories: PublicCategory[];
+  updated_at: string | null;
+  popular: Array<{ type: "category" | "subcategory"; id: UUID; label: string }>;
+};
+
+export type LanguageMini = {
+  id: number;
+  name: string;
+  icon_url: string | null;
+};
+
+export type CategoryMini = {
+  id: UUID;
+  title: string;
+  slug: string | null;
+};
+
+export type SubcategoryMini = {
+  id: UUID;
+  title: string;
+  slug: string | null;
+};
+
+export type HighlightService =
+  | {
+      offering_id: UUID;
+      name: string;
+      price_per_30min: number | string;
+    }
+  | null;
+
+export type PublicLawyerCard = {
+  lawyer_id: UUID;
+  slug: string | null;
+  business_name: string;
+  avatar_url: string | null;
+  address: string | null;
+  years_of_experience: string | null;
+  languages: LanguageMini[];
+  phone: string | null;
+  kyc_status: string;
+  legal_verified: boolean;
+  categories: CategoryMini[];
+  subcategories: SubcategoryMini[];
+  price_from: string | null;
+  highlight_service: HighlightService;
+  has_services?: boolean;
+
+  // ✅ NEW (aliniat cu backend-ul)
+  avg_rating: string | null;     // ex: "3.25" sau null dacă n-are reviews
+  reviews_count: number;         // ex: 4
+
+  // (opțional) legacy, dacă ai deja UI care folosește astea
+  rating?: number | null;
+  reviewCount?: number | null;
+};
+
+// Params pentru lista publică
+export type LawyerSearchParams = {
+  city?: string;
+  category_id?: UUID;
+  subcategory_id?: UUID;
+  category?: string;        // slug
+  subcategory?: string;     // slug
+  sort?: "relevance" | "price_from" | "-price_from";
+  page?: number;
+  page_size?: number;
+  experience?: string;
+  languages?: string[];
+  ids?: string[];
+
+  // ✅ NEW
+  rating?: Array<number | string>; // ex: [4,5]
+};
+
+export type LanguageWithCount = {
+  id: number;
+  name: string;
+  icon_url: string | null;
+  lawyer_count: number;
+};
+
+export type CategoryWithCount = {
+  id: UUID;
+  title: string;
+  slug: string;
+  lawyer_count: number;
+};
+
+export type ExperienceRange = {
+  range: string;
+  label: string;
+  lawyer_count: number;
+};
+
+export type RatingWithCount = {
+  stars: 1 | 2 | 3 | 4 | 5;
+  lawyer_count: number;
+};
+
+export type FilterStats = {
+  languages: LanguageWithCount[];
+  categories: CategoryWithCount[];
+  experience: ExperienceRange[];
+  cities: string[];
+  
+
+  // ✅ NEW (din backend: filter_stats.ratings)
+  ratings?: RatingWithCount[];
+};
+
+export type Paginated<T> = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+  filter_stats?: FilterStats;
+};
+
+// ============================================
+// Types pentru UI Carousel (Home page)
+// ============================================
+
+export type CategoryDisplay = {
+  visible: string[];
+  remainingCount: number;
+};
+
+export type LawyerCardUI = {
+  id: UUID;
+  name: string;
+  address: string;
+  isVerified: boolean;
+  categories: CategoryDisplay;
+  hasVideoConsultation: boolean;
+  hasServices: boolean;
+  price: string | null;
+  imageUrl: string;
+  href: string;
+  phone: string | null;
+
+  // ✅ Rating (aliniat cu PublicLawyerCard)
+  avg_rating: string | null;
+  reviews_count: number;
+};
+
+// === Extra types for public lawyer profile details ===
+
+export type PublicVendorMedia = {
+  id: UUID;
+  title: string;
+  description: string | null;
+  file: string;
+  file_type: string;
+  created_at: string;
+};
+
+export type PublicVendorCertificate = {
+  id: UUID;
+  title: string;
+  details: string | null;
+  file: string;
+  status: string;
+  created_at: string;
+};
+
+export type PublicVendorService = {
+  id: UUID;
+  name: string;
+  description: string | null;
+  tags: string | null;
+  price: string;
+  image: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  category: string;
+};
+
+export type PublicVendorServiceCategory = {
+  id: UUID;
+  name: string;
+  description: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  services: PublicVendorService[];
+};
+
+export type PublicLawyerProfile = PublicLawyerCard & {
+  bio: string | null;
+  website: string | null;
+  whatsapp: string | null;
+  facebook: string | null;
+  youtube: string | null;
+  instagram: string | null;
+  twitter: string | null;
+  social_media_status: boolean;
+  general_link: string | null;
+  bar_association: string | null;
+  media: PublicVendorMedia[];
+  certificates: PublicVendorCertificate[];
+  service_categories: PublicVendorServiceCategory[];
+};
+
+// ============================================
+// Availability Types
+// ============================================
+
+export type AvailabilitySlot = {
+  id: UUID;
+  start_time: string;
+  end_time: string;
+  offering: {
+    id: UUID;
+    name: string;
+    price_per_30min: string | number;
+  };
+  duration_minutes: number;
+};
+
+export type AvailabilityResponse = {
+  date: string;
+  is_available: boolean;
+  total_slots: number;
+  available_slots: AvailabilitySlot[];
+};
+
+// ============================================
+// Voucher Types
+// ============================================
+
+export interface ApplyVoucherRequest {
+  appointment_id: string;
+  code: string;
+}
+
+export interface ApplyVoucherResponse {
+  appointment_id: string;
+  voucher_id: string;
+  voucher_code: string;
+  redemption_id: string;
+  base_amount: string;
+  discount_amount: string;
+  final_amount: string;
+  currency: string;
+  client_secret: string | null;
+}
+
+export interface TopCityLawyerDTO {
+  lawyer_id: string;
+  lawyer_business_name: string;
+  lawyer_slug: string;
+  lawyer_avatar_url: string | null;
+
+  city_label: string;
+  city_key: string;
+
+  review_count: number;
+  avg_rating: string;
+  bayes_score: string;
+
+  last_review_at: string;
+  computed_at: string;
+  window_days: number;
+}

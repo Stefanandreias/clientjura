@@ -1,0 +1,99 @@
+// lib/services/lawyers/top.ssr.ts
+import qs from "query-string";
+import { getApiBase, jsonFetch } from "./utilis";
+
+export type TopLawyerEntry = {
+  lawyer_id: string;
+  lawyer_business_name: string;
+  lawyer_slug: string;
+  lawyer_avatar_url: string | null;
+  city_label: string | null;
+  city_key: string | null;
+
+  review_count: number;
+  avg_rating: string; // ex: "3.25"
+  bayes_score: string; // ex: "3.25"
+
+  last_review_at: string | null;
+  computed_at: string;
+  window_days: number;
+};
+
+export type TopGlobalResponse = {
+  platform_avg_rating: number; // ex: 3.2
+  total_reviews: number; // ex: 4
+  results: TopLawyerEntry[];
+};
+
+export type TopGlobalParams = {
+  limit?: number;
+  n_min?: number;
+  window_days?: number;
+};
+
+export type TopCityParams = TopGlobalParams & {
+  city: string; // obligatoriu
+};
+
+export function buildTopGlobalUrl(params: TopGlobalParams = {}) {
+  const base = getApiBase();
+  const url = `${base}/api/reviews/top/global/`;
+
+  const query = {
+    limit: params.limit ?? 10,
+    n_min: params.n_min ?? 3,
+    window_days: params.window_days ?? 30,
+  };
+
+  const queryString = qs.stringify(query, {
+    skipNull: true,
+    skipEmptyString: true,
+  });
+
+  return queryString ? `${url}?${queryString}` : url;
+}
+
+export async function getTopGlobalLawyersRSC(
+  params: TopGlobalParams = {}
+): Promise<TopGlobalResponse> {
+  const url = buildTopGlobalUrl(params);
+
+  return jsonFetch<TopGlobalResponse>(url, {
+    next: {
+      revalidate: 300, // 5 minute
+      tags: ["top-lawyers-global"],
+    },
+  });
+}
+
+export function buildTopCityUrl(params: TopCityParams) {
+  const base = getApiBase();
+  const url = `${base}/api/reviews/top/city/`;
+
+  const query = {
+    city: params.city,
+    limit: params.limit ?? 10,
+    n_min: params.n_min ?? 3,
+    window_days: params.window_days ?? 30,
+  };
+
+  const queryString = qs.stringify(query, {
+    skipNull: true,
+    skipEmptyString: true,
+  });
+
+  return queryString ? `${url}?${queryString}` : url;
+}
+
+export async function getTopCityLawyersRSC(
+  params: TopCityParams
+): Promise<TopLawyerEntry[]> {
+  const url = buildTopCityUrl(params);
+
+  return jsonFetch<TopLawyerEntry[]>(url, {
+    next: {
+      revalidate: 300, // 5 minute
+      tags: ["top-lawyers-city"],
+    },
+  });
+}
