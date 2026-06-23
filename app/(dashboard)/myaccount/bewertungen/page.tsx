@@ -62,17 +62,17 @@ const XIcon = () => (
 
 const MODERATION_CONFIG = {
   pending_approval: {
-    label: "În așteptare aprobare",
+    label: "Wartet auf Freigabe",
     className: "bg-amber-50 border-amber-200 text-amber-700",
     dot: "bg-amber-400",
   },
   published: {
-    label: "Publicată",
+    label: "Veröffentlicht",
     className: "bg-green-50 border-green-200 text-green-700",
     dot: "bg-green-500",
   },
   rejected: {
-    label: "Respinsă",
+    label: "Abgelehnt",
     className: "bg-red-50 border-red-200 text-red-700",
     dot: "bg-red-500",
   },
@@ -94,7 +94,7 @@ function VerifiedBadge() {
       <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <polyline points="20 6 9 17 4 12" />
       </svg>
-      Achiziție verificată
+      Verifizierter Kauf
     </span>
   );
 }
@@ -110,7 +110,7 @@ const getInitials = (name: string) => {
 };
 
 const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("ro-RO", { year: "numeric", month: "long", day: "numeric" });
+  new Date(iso).toLocaleDateString("de-AT", { year: "numeric", month: "long", day: "numeric" });
 
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 
@@ -151,11 +151,11 @@ function PendingReviewCard({
 
   const handleSubmit = async () => {
     if (rating === 0) {
-      toast.error("Vă rugăm să acordați o notă (1-5 stele).");
+      toast.error("Bitte vergeben Sie eine Bewertung (1-5 Sterne).");
       return;
     }
     if (comment.trim() === "") {
-      toast.error("Vă rugăm să scrieți un comentariu.");
+      toast.error("Bitte schreiben Sie einen Kommentar.");
       return;
     }
     setSaving(true);
@@ -165,9 +165,9 @@ function PendingReviewCard({
         comment: comment.trim(),
       });
       onCompleted(updated);
-      toast.success("Evaluarea a fost trimisă! Va fi publicată după aprobare.");
+      toast.success("Bewertung gesendet! Sie wird nach der Überprüfung veröffentlicht.");
     } catch (err) {
-      toast.error("A apărut o eroare. Vă rugăm să încercați din nou.");
+      toast.error("Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.");
       console.error(err);
     } finally {
       setSaving(false);
@@ -184,16 +184,16 @@ function PendingReviewCard({
           <div>
             <h3 className="text-base font-semibold text-[#1a1a1a]">{review.lawyer_business_name}</h3>
             <p className="text-sm text-gray-500">
-              Programare finalizată pe {review.created_at ? formatDate(review.created_at) : "—"}
+              Termin abgeschlossen am {review.created_at ? formatDate(review.created_at) : "—"}
             </p>
           </div>
         </div>
-        <p className="text-sm font-medium text-[#1a1a1a] mb-4">Cum a decurs interacțiunea cu avocatul?</p>
+        <p className="text-sm font-medium text-[#1a1a1a] mb-4">Wie war Ihre Erfahrung mit dem Anwalt?</p>
         <button
           onClick={() => setIsEditing(true)}
           className="px-5 py-2.5 bg-[#008060] hover:bg-[#006e52] text-white text-sm font-medium rounded-lg transition-colors w-full sm:w-auto"
         >
-          Acordă o notă
+          Bewertung abgeben
         </button>
       </div>
     );
@@ -213,7 +213,7 @@ function PendingReviewCard({
 
       <div className="bg-white p-4 rounded-xl border border-gray-200">
         <div className="mb-3">
-          <label className="block text-xs font-medium text-gray-500 mb-1.5">Acordă nota</label>
+          <label className="block text-xs font-medium text-gray-500 mb-1.5">Bewertung vergeben</label>
           <div className="flex gap-1">
             {[1, 2, 3, 4, 5].map((star) => (
               <StarIcon
@@ -230,11 +230,11 @@ function PendingReviewCard({
         </div>
 
         <div className="mb-4">
-          <label className="block text-xs font-medium text-gray-500 mb-1.5">Scrie recenzia</label>
+          <label className="block text-xs font-medium text-gray-500 mb-1.5">Bewertung schreiben</label>
           <textarea
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Ex: Un profesionist desăvârșit, mi-a explicat foarte clar..."
+            placeholder="Bsp.: Ein absoluter Profi, hat mir alles sehr verständlich erklärt..."
             rows={4}
             className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm text-[#1a1a1a] focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition resize-none"
           />
@@ -246,14 +246,14 @@ function PendingReviewCard({
             className="px-4 py-2 text-sm font-medium text-[#1a1a1a] hover:bg-gray-100 rounded-lg transition-colors"
             disabled={saving}
           >
-            Anulează
+            Abbrechen
           </button>
           <button
             onClick={handleSubmit}
             disabled={saving}
             className="px-4 py-2 bg-[#008060] hover:bg-[#006e52] disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors"
           >
-            {saving ? "Se trimite..." : "Publică evaluarea"}
+            {saving ? "Wird gesendet..." : "Bewertung veröffentlichen"}
           </button>
         </div>
       </div>
@@ -285,11 +285,11 @@ function CompletedReviewCard({
 
   const handleSave = async () => {
     if (editRating === 0) {
-      toast.error("Vă rugăm să acordați o notă (1-5 stele).");
+      toast.error("Bitte vergeben Sie eine Bewertung (1-5 Sterne).");
       return;
     }
     if (editComment.trim() === "") {
-      toast.error("Vă rugăm să scrieți un comentariu.");
+      toast.error("Bitte schreiben Sie einen Kommentar.");
       return;
     }
     setSaving(true);
@@ -301,9 +301,9 @@ function CompletedReviewCard({
       });
       onUpdated(updated);
       setIsEditing(false);
-      toast.success("Evaluarea a fost actualizată! Va fi reverificată înainte de publicare.");
+      toast.success("Bewertung wurde aktualisiert! Sie wird vor der Veröffentlichung erneut überprüft.");
     } catch (err) {
-      toast.error("A apărut o eroare. Vă rugăm să încercați din nou.");
+      toast.error("Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.");
       console.error(err);
     } finally {
       setSaving(false);
@@ -339,14 +339,14 @@ function CompletedReviewCard({
       {/* Rejected reason notice */}
       {!isEditing && review.moderation_status === "rejected" && (
         <div className="mb-3 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
-          Evaluarea a fost respinsă. O puteți edita și retrimite spre aprobare.
+          Die Bewertung wurde abgelehnt. Sie können sie bearbeiten und zur erneuten Prüfung einreichen.
         </div>
       )}
 
       {isEditing ? (
         <div className="mt-2 bg-gray-50 p-4 rounded-xl border border-gray-200">
           <div className="mb-3">
-            <label className="block text-xs font-medium text-gray-500 mb-1.5">Acordă nota</label>
+            <label className="block text-xs font-medium text-gray-500 mb-1.5">Bewertung vergeben</label>
             <div className="flex gap-1">
               {[1, 2, 3, 4, 5].map((star) => (
                 <StarIcon
@@ -363,7 +363,7 @@ function CompletedReviewCard({
           </div>
 
           <div className="mb-4">
-            <label className="block text-xs font-medium text-gray-500 mb-1.5">Scrie recenzia</label>
+            <label className="block text-xs font-medium text-gray-500 mb-1.5">Bewertung schreiben</label>
             <textarea
               value={editComment}
               onChange={(e) => setEditComment(e.target.value)}
@@ -378,14 +378,14 @@ function CompletedReviewCard({
               disabled={saving}
               className="px-4 py-2 text-sm font-medium text-[#1a1a1a] hover:bg-gray-200 rounded-lg transition-colors"
             >
-              Anulează
+              Abbrechen
             </button>
             <button
               onClick={handleSave}
               disabled={saving}
               className="px-4 py-2 bg-[#008060] hover:bg-[#006e52] disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors"
             >
-              {saving ? "Se salvează..." : "Salvează"}
+              {saving ? "Wird gespeichert..." : "Speichern"}
             </button>
           </div>
         </div>
@@ -404,12 +404,12 @@ function CompletedReviewCard({
 
           {isLong && !isExpanded && (
             <button onClick={() => setIsExpanded(true)} className="text-sm font-semibold text-[#1a1a1a] underline mt-1 hover:text-gray-700 transition-colors">
-              Afișează mai multe
+              Mehr anzeigen
             </button>
           )}
           {isExpanded && (
             <button onClick={() => setIsExpanded(false)} className="text-sm font-semibold text-gray-500 hover:text-[#1a1a1a] underline mt-1 transition-colors block">
-              Afișează mai puțin
+              Weniger anzeigen
             </button>
           )}
 
@@ -418,7 +418,7 @@ function CompletedReviewCard({
               onClick={() => setIsEditing(true)}
               className="text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline transition-colors"
             >
-              Editează
+              Bearbeiten
             </button>
           </div>
         </>
@@ -432,7 +432,7 @@ function CompletedReviewCard({
 function EmptyCompleted() {
   return (
     <div className="py-12 text-center text-sm text-gray-500">
-      Nu aveți evaluări publicate în istoric.
+      Sie haben keine veröffentlichten Bewertungen in Ihrem Verlauf.
     </div>
   );
 }
@@ -452,7 +452,7 @@ export default function EvaluariPage() {
       setReviews(data);
     } catch (err) {
       console.error(err);
-      setError("Nu am putut încărca evaluările. Vă rugăm să reîncercați.");
+      setError("Bewertungen konnten nicht geladen werden. Bitte versuchen Sie es erneut.");
     } finally {
       setLoading(false);
     }
@@ -483,14 +483,14 @@ export default function EvaluariPage() {
         <div className="mb-6">
           <Link href="/myaccount" className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-800 hover:underline">
             <ArrowLeftIcon />
-            Înapoi la contul meu
+            Zurück zu meinem Konto
           </Link>
         </div>
 
         {/* Header */}
         <div className="mb-6">
-          <h1 className="text-3xl font-bold text-[#1a1a1a] leading-tight">Evaluările mele</h1>
-          <p className="text-sm text-[#1a1a1a] mt-1">Aici poți vedea și gestiona recenziile pe care le-ai acordat avocaților.</p>
+          <h1 className="text-3xl font-bold text-[#1a1a1a] leading-tight">Meine Bewertungen</h1>
+          <p className="text-sm text-[#1a1a1a] mt-1">Hier können Sie die Bewertungen einsehen und verwalten, die Sie Anwälten gegeben haben.</p>
         </div>
 
         {/* Error */}
@@ -498,7 +498,7 @@ export default function EvaluariPage() {
           <div className="mb-6 px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 flex items-center justify-between gap-3">
             <span>{error}</span>
             <button onClick={fetchReviews} className="text-xs font-semibold underline whitespace-nowrap">
-              Reîncearcă
+              Erneut versuchen
             </button>
           </div>
         )}
@@ -517,7 +517,7 @@ export default function EvaluariPage() {
             {/* Pending */}
             {pendingReviews.length > 0 && (
               <div className="mb-8">
-                <h2 className="text-lg font-bold text-[#1a1a1a] mb-4">De finalizat</h2>
+                <h2 className="text-lg font-bold text-[#1a1a1a] mb-4">Noch zu erledigen</h2>
                 {pendingReviews.map((review) => (
                   <PendingReviewCard
                     key={review.id}
@@ -531,7 +531,7 @@ export default function EvaluariPage() {
             {/* Completed */}
             <div>
               <h2 className="text-lg font-bold text-[#1a1a1a] mb-2 border-b border-gray-200 pb-2">
-                Istoric evaluări ({completedReviews.length})
+                Bewertungsverlauf ({completedReviews.length})
               </h2>
               {completedReviews.length > 0 ? (
                 <div>

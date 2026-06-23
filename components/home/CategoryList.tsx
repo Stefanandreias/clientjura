@@ -10,20 +10,21 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import type { PublicCategory } from "@/lib/services/lawyers/types";
+import { buildListUrl } from "@/lib/url/build-list-url";
 
 // ============================================
-// ICON MAPPING BY SLUG (Rezolvă eroarea de null)
+// ICON MAPPING BY SLUG
 // ============================================
 
 type CategoryIconMap = Record<string, React.ReactNode>;
 
-// Mapează după slug (ex: "strafrecht"), mult mai stabil decât ID-ul (UUID)
+// Map by slug (stable, human-readable) — NOT by UUID
 const CATEGORY_ICONS: CategoryIconMap = {
-  // Exemplu: "strafrecht": <DreptPenalIcon />,
-  // Exemplu: "zivilrecht": <DreptCivilIcon />,
+  // e.g. "strafrecht": <CriminalLawIcon />,
+  // e.g. "arbeitsrecht": <LaborLawIcon />,
 };
 
-// Generic fallback icon (UI lăsat exact ca în original)
+/** Generic fallback icon */
 function DefaultCategoryIcon() {
   return (
     <svg
@@ -62,26 +63,28 @@ function DefaultCategoryIcon() {
 }
 
 // ============================================
-// COMPONENTS
+// CATEGORY CARD
 // ============================================
 
 type CategoryCardProps = {
   category: PublicCategory;
 };
 
-/** Card unic – mobile + desktop cu link funcțional */
 function CategoryCard({ category }: CategoryCardProps) {
-  // Fix eroare TypeScript (folosim slug sau string gol)
   const icon = CATEGORY_ICONS[category.slug || ""] || <DefaultCategoryIcon />;
-  
-  // Build URL cu slug + fallback pe ID pentru siguranță
-  const href = `/rechtsanwaelte?category=${category.slug || category.id}`;
+
+  // ✅ Path-based URL: /rechtsanwaelte/arbeitsrecht
+  // No UUID fallback — parent already filtered out categories without slug
+  const href = buildListUrl({ categorySlug: category.slug! });
 
   return (
     <div className="flex flex-col items-center gap-2">
-      {/* Adăugat 'title' pentru SEO */}
-      <Link href={href} className="w-full" title={`Rechtsanwälte für ${category.title} finden`}>
-        {/* CSS-ul tău original neatins */}
+      <Link
+        href={href}
+        className="w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded-2xl"
+        title={`Rechtsanwälte für ${category.title} finden`}
+        aria-label={`${category.title} – Anwalt finden`}
+      >
         <Card
           className="
             flex h-24.5 w-25 cursor-pointer items-center justify-center
@@ -92,8 +95,7 @@ function CategoryCard({ category }: CategoryCardProps) {
         >
           <CardHeader className="flex w-full flex-col items-center justify-center space-y-3 p-4 text-slate-900">
             {icon}
-            
-            {/* text în card doar pe desktop */}
+            {/* Desktop label inside card */}
             <span className="hidden text-center text-sm font-semibold lg:block">
               {category.title}
             </span>
@@ -101,7 +103,7 @@ function CategoryCard({ category }: CategoryCardProps) {
         </Card>
       </Link>
 
-      {/* text sub card doar pe mobile */}
+      {/* Mobile label below card */}
       <div className="flex h-8 items-center justify-center lg:hidden">
         <p className="w-25 text-center text-sm font-semibold leading-snug">
           {category.title}
@@ -116,21 +118,19 @@ function CategoryCard({ category }: CategoryCardProps) {
 // ============================================
 
 type CategoryListProps = {
-  categories: PublicCategory[]; // Max 9 categorii
+  /** Max 9 categories — already filtered for valid slugs by parent (RSC) */
+  categories: PublicCategory[];
 };
 
 export default function CategoryList({ categories }: CategoryListProps) {
   const [isOpen, setIsOpen] = React.useState(false);
 
-  // Primele 6 pentru mobile (2 rânduri × 3)
   const firstSix = categories.slice(0, 6);
-  // Ultimele 3 pentru collapsible
   const lastThree = categories.slice(6, 9);
 
   return (
-    // Tag <nav> pentru SEO în loc de <div> simplu
     <nav aria-label="Rechtsgebiete" className="w-full">
-      {/* MOBILE: 2 rânduri × 3 + View 3 more (collapsible) */}
+      {/* MOBILE: 6 visible + 3 collapsible */}
       <div className="lg:hidden">
         <Collapsible open={isOpen} onOpenChange={setIsOpen}>
           <div className="grid grid-cols-3 place-items-center gap-4">
@@ -150,7 +150,11 @@ export default function CategoryList({ categories }: CategoryListProps) {
               </CollapsibleContent>
 
               <CollapsibleTrigger asChild>
-                <button className="mt-6 block w-full text-center text-sm text-slate-600 underline hover:text-slate-900">
+                <button
+                  type="button"
+                  className="mt-6 block w-full text-center text-sm text-slate-600 underline hover:text-slate-900"
+                  aria-label={isOpen ? "Drei Kategorien ausblenden" : "Drei weitere Kategorien anzeigen"}
+                >
                   {isOpen ? "Die 3 ausblenden" : "3 weitere anzeigen"}
                 </button>
               </CollapsibleTrigger>
@@ -159,7 +163,7 @@ export default function CategoryList({ categories }: CategoryListProps) {
         </Collapsible>
       </div>
 
-      {/* DESKTOP: toate 9 pe un rând (CSS original) */}
+      {/* DESKTOP: all 9 in one row */}
       <div className="hidden lg:grid lg:grid-cols-9 lg:gap-6">
         {categories.map((category) => (
           <CategoryCard key={category.id} category={category} />

@@ -5,6 +5,9 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { isValidPhoneNumber } from "react-phone-number-input";
+// Steaguri locale (bundled cu pachetul) ca să NU mai încărcăm SVG-uri remote
+// de pe purecatamphetamine.github.io (evită blocajul CSP img-src).
+import flags from "react-phone-number-input/flags";
 import { useAuth, type GoogleLoginResult } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import OtpScreen from './auth/OtpScreen';
@@ -712,6 +715,7 @@ function SignUpForm() {
           placeholder="z.B. +43 xxx xxx xxxx"
           className="w-full"
           inputComponent={PlainInput}
+          flags={flags}
           smartCaret={false}
           international
           countryCallingCodeEditable={false}

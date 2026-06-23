@@ -5,10 +5,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Calendar as CalendarIcon, Clock, Loader2, AlertCircle, CheckCircle, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { rescheduleAppointment } from '@/lib/services/lawyers/appointment';
+import { rescheduleAppointment, formatStartDateTime } from '@/lib/services/lawyers/appointment';
 import { getLawyerAvailability, isTimeSlotBooked } from '@/lib/services/lawyers/availability';
 import type { AppointmentDetail } from '@/lib/services/lawyers/appointment';
-import { ro } from 'date-fns/locale';
+import { de } from 'date-fns/locale';
 import { format, addDays, startOfDay, isSameDay } from 'date-fns';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -171,13 +171,13 @@ export default function RescheduleAppointmentModal({
         
         // Improved error handling
         if (err.response?.status === 404) {
-          setError('Avocatul nu are program disponibil pentru această dată');
+          setError('Der Anwalt hat an diesem Datum keine verfügbaren Zeiten.');
         } else if (err.response?.status === 403) {
-          setError('Nu aveți permisiunea de a vizualiza acest program');
+          setError('Sie haben keine Berechtigung, diesen Kalender anzuzeigen.');
         } else if (!navigator.onLine) {
-          setError('Verificați conexiunea la internet');
+          setError('Bitte überprüfen Sie Ihre Internetverbindung.');
         } else {
-          setError('Nu s-au putut încărca orele disponibile. Încercați din nou.');
+          setError('Die verfügbaren Zeiten konnten nicht geladen werden. Bitte versuchen Sie es erneut.');
         }
       } finally {
         setIsLoadingSlots(false);
@@ -201,7 +201,7 @@ export default function RescheduleAppointmentModal({
 
   const handleSubmit = async () => {
     if (!selectedDate || !selectedTime) {
-      setError('Vă rugăm să selectați o dată și o oră');
+      setError('Bitte wählen Sie ein Datum und eine Uhrzeit.');
       return;
     }
 
@@ -211,14 +211,16 @@ export default function RescheduleAppointmentModal({
 
       const dateStr = format(selectedDate, 'yyyy-MM-dd');
       const timeStr = selectedTime.substring(0, 5);
-      const newStartDatetime = `${dateStr}T${timeStr}:00`;
+      // Trimitem datetime cu offset-ul Vienei (la fel ca în fluxul de booking),
+      // altfel backend-ul interpretează ora naivă greșit (decalaj de 1-2h DST).
+      const newStartDatetime = formatStartDateTime(dateStr, timeStr);
 
       await rescheduleAppointment(appointment.id, {
         new_start_datetime: newStartDatetime,
         reschedule_reason: rescheduleReason.trim() || undefined,
       });
 
-      setSuccessMessage('Programarea a fost reprogramată cu succes!');
+      setSuccessMessage('Der Termin wurde erfolgreich verschoben!');
 
       setTimeout(() => {
         onSuccess();
@@ -230,8 +232,8 @@ export default function RescheduleAppointmentModal({
       
       const serverError = err.response?.data?.non_field_errors?.[0] 
         || err.response?.data?.detail
-        || err.message 
-        || 'A apărut o eroare la reprogramare';
+        || err.message
+        || 'Beim Verschieben ist ein Fehler aufgetreten.';
       
       setError(serverError);
     } finally {
@@ -285,7 +287,7 @@ export default function RescheduleAppointmentModal({
             >
               <CheckCircle className="w-8 h-8 text-green-600" />
             </motion.div>
-            <h3 className="text-base font-bold text-gray-900 mb-2">Reprogramare reușită</h3>
+            <h3 className="text-base font-bold text-gray-900 mb-2">Verschiebung erfolgreich</h3>
             <p className="text-sm text-gray-600">{successMessage}</p>
           </motion.div>
         </DialogContent>
@@ -305,12 +307,12 @@ export default function RescheduleAppointmentModal({
         <div className="shrink-0 bg-white z-20">
           {/* Mobile Close Bar */}
           <div className="md:hidden sticky top-0 border-b px-4 py-3 flex items-center justify-between">
-            <h2 className="text-base font-bold text-gray-900">Reprogramare</h2>
+            <h2 className="text-base font-bold text-gray-900">Termin verschieben</h2>
             <button
               type="button"
               onClick={onClose}
               className="p-2 hover:bg-gray-100 rounded-full transition-colors"
-              aria-label="Închide"
+              aria-label="Schließen"
             >
               <X className="w-5 h-5 text-gray-500" />
             </button>
@@ -320,10 +322,10 @@ export default function RescheduleAppointmentModal({
           <div className="hidden md:block px-6 pt-6 pb-4">
             <DialogTitle className="flex items-center gap-2 mb-1 text-xl font-bold">
               <CalendarIcon className="w-7 h-7 text-blue-600" />
-              Reprogramare Consultație
+              Termin verschieben
             </DialogTitle>
             <DialogDescription className="text-sm text-gray-500">
-              Selectează o nouă dată și oră pentru consultația ta
+              Wählen Sie ein neues Datum und eine neue Uhrzeit für Ihren Termin
             </DialogDescription>
           </div>
 
@@ -351,7 +353,7 @@ export default function RescheduleAppointmentModal({
                       </motion.div>
                     </div>
                     <span className={`text-xs md:text-sm font-semibold hidden sm:block ${currentStepNumber >= num ? 'text-gray-900' : 'text-gray-400'}`}>
-                      {num === 1 ? 'Data' : num === 2 ? 'Ora' : 'Confirmare'}
+                      {num === 1 ? 'Datum' : num === 2 ? 'Uhrzeit' : 'Bestätigung'}
                     </span>
                   </div>
                   
@@ -388,7 +390,7 @@ export default function RescheduleAppointmentModal({
               {/* Step 1: Date Selection */}
               {step === 'date' && (
                 <div className="space-y-4">
-                  <h3 className="text-base font-bold text-gray-900">Alege data consultației</h3>
+                  <h3 className="text-base font-bold text-gray-900">Datum wählen</h3>
                   
                   <div className="relative group">
                     <div
@@ -399,9 +401,9 @@ export default function RescheduleAppointmentModal({
                       {dateRange.map((date, idx) => {
                         const isSelected = selectedDate && isSameDay(date, selectedDate);
                         const isToday = isSameDay(date, today);
-                        const dayName = format(date, 'EEE', { locale: ro });
+                        const dayName = format(date, 'EEE', { locale: de });
                         const dayNumber = format(date, 'd');
-                        const monthName = format(date, 'MMM', { locale: ro });
+                        const monthName = format(date, 'MMM', { locale: de });
 
                         return (
                           <motion.button
@@ -416,11 +418,11 @@ export default function RescheduleAppointmentModal({
                                   ? 'border-blue-200 bg-blue-50/30'
                                   : 'border-gray-200 bg-white hover:border-gray-300'
                             }`}
-                            aria-label={`Selectează ${format(date, 'dd MMMM yyyy', { locale: ro })}`}
+                            aria-label={`Datum auswählen: ${format(date, 'dd MMMM yyyy', { locale: de })}`}
                             aria-pressed={isSelected}
                           >
                             <span className={`text-[10px] md:text-xs font-medium uppercase ${isSelected ? 'text-blue-700' : 'text-gray-500'}`}>
-                              {isToday ? 'Azi' : dayName}
+                              {isToday ? 'Heute' : dayName}
                             </span>
                             <span className={`text-xl md:text-2xl font-bold ${isSelected ? 'text-blue-700' : 'text-gray-900'}`}>
                               {dayNumber}
@@ -438,7 +440,7 @@ export default function RescheduleAppointmentModal({
                       type="button"
                       onClick={() => scrollContainerRef.current?.scrollBy({ left: -300, behavior: 'smooth' })}
                       className="hidden md:flex absolute -left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-gray-100 shadow-md items-center justify-center text-gray-600 hover:text-blue-600 hover:border-blue-200 z-10 transition-colors"
-                      aria-label="Derulează la stânga"
+                      aria-label="Nach links scrollen"
                     >
                       <ChevronLeft className="w-5 h-5" />
                     </button>
@@ -446,14 +448,14 @@ export default function RescheduleAppointmentModal({
                       type="button"
                       onClick={() => scrollContainerRef.current?.scrollBy({ left: 300, behavior: 'smooth' })}
                       className="hidden md:flex absolute -right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-gray-100 shadow-md items-center justify-center text-gray-600 hover:text-blue-600 hover:border-blue-200 z-10 transition-colors"
-                      aria-label="Derulează la dreapta"
+                      aria-label="Nach rechts scrollen"
                     >
                       <ChevronRight className="w-5 h-5" />
                     </button>
                   </div>
                   
                   <p className="text-sm text-gray-500 text-center mt-2">
-                    Alege o dată din calendar pentru a vizualiza intervalele disponibile.
+                    Wählen Sie ein Datum, um die verfügbaren Zeiten anzuzeigen.
                   </p>
                 </div>
               )}
@@ -463,7 +465,7 @@ export default function RescheduleAppointmentModal({
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-base font-bold text-gray-900">
-                      Alege ora
+                      Uhrzeit wählen
                     </h3>
                     <button
                       type="button"
@@ -471,25 +473,25 @@ export default function RescheduleAppointmentModal({
                       className="text-sm text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 font-medium"
                     >
                       <ChevronLeft className="w-4 h-4" />
-                      Schimbă data
+                      Datum ändern
                     </button>
                   </div>
 
                   <div className="text-sm text-gray-700 bg-blue-50/50 border border-blue-100 rounded-lg p-3 flex items-center gap-2">
                     <CalendarIcon className="w-4 h-4 text-blue-600" />
-                    <span className="font-medium">{selectedDate && format(selectedDate, 'EEEE, dd MMMM yyyy', { locale: ro })}</span>
+                    <span className="font-medium">{selectedDate && format(selectedDate, 'EEEE, dd MMMM yyyy', { locale: de })}</span>
                   </div>
 
                   {isLoadingSlots ? (
                     <div className="flex flex-col items-center justify-center py-16 gap-3">
                       <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-                      <span className="text-sm text-gray-500">Se verifică disponibilitatea...</span>
+                      <span className="text-sm text-gray-500">Verfügbarkeit wird geprüft …</span>
                     </div>
                   ) : availableSlots.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-16 text-gray-400">
                       <Clock className="w-12 h-12 mb-3 opacity-30" />
-                      <p className="text-base font-medium text-gray-900">Nu există ore disponibile</p>
-                      <p className="text-sm">Încearcă să selectezi o altă zi.</p>
+                      <p className="text-base font-medium text-gray-900">Keine Zeiten verfügbar</p>
+                      <p className="text-sm">Bitte wählen Sie einen anderen Tag.</p>
                     </div>
                   ) : (
                     <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 md:gap-3">
@@ -500,7 +502,7 @@ export default function RescheduleAppointmentModal({
                             <div 
                               key={idx} 
                               className="py-2.5 px-2 rounded-lg text-center text-sm font-medium border border-red-100 bg-red-50 text-red-300 cursor-not-allowed"
-                              aria-label={`${displayTime} - ocupat`}
+                              aria-label={`${displayTime} – belegt`}
                             >
                               <span className="line-through">{displayTime}</span>
                             </div>
@@ -514,7 +516,7 @@ export default function RescheduleAppointmentModal({
                             whileHover={{ scale: 1.02, backgroundColor: "#eff6ff", borderColor: "#60a5fa" }}
                             whileTap={{ scale: 0.98 }}
                             className="py-2.5 px-2 rounded-lg border border-gray-200 bg-white text-gray-900 font-semibold text-sm transition-colors shadow-xs hover:shadow-sm"
-                            aria-label={`Selectează ora ${displayTime}`}
+                            aria-label={`Uhrzeit auswählen: ${displayTime}`}
                           >
                             {displayTime}
                           </motion.button>
@@ -529,14 +531,14 @@ export default function RescheduleAppointmentModal({
               {step === 'confirm' && (
                 <div className="space-y-5">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-base font-bold text-gray-900">Confirmă reprogramarea</h3>
+                    <h3 className="text-base font-bold text-gray-900">Verschiebung bestätigen</h3>
                     <button
                       type="button"
                       onClick={() => goToStep('time')}
                       className="text-sm text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 font-medium"
                     >
                       <ChevronLeft className="w-4 h-4" />
-                      Schimbă ora
+                      Uhrzeit ändern
                     </button>
                   </div>
 
@@ -552,17 +554,17 @@ export default function RescheduleAppointmentModal({
                         <CalendarIcon className="w-5 h-5 text-blue-600" />
                       </div>
                       <div className="flex-1">
-                        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Detalii noi</p>
+                        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Neue Details</p>
                         <p className="text-base font-bold text-gray-900">
-                          {selectedDate && format(selectedDate, 'EEEE, dd MMMM yyyy', { locale: ro })}
+                          {selectedDate && format(selectedDate, 'EEEE, dd MMMM yyyy', { locale: de })}
                         </p>
                         <div className="flex items-center gap-2 mt-1">
                           <span className="text-base font-bold text-blue-600">
-                            Ora {formatTimeDisplay(selectedTime)}
+                            {formatTimeDisplay(selectedTime)} Uhr
                           </span>
                           <span className="text-gray-300">|</span>
                           <span className="text-sm text-gray-600">
-                            {appointment.duration_minutes} min
+                            {appointment.duration_minutes} Min.
                           </span>
                         </div>
                       </div>
@@ -572,19 +574,19 @@ export default function RescheduleAppointmentModal({
                   {/* Reschedule Reason */}
                   <div>
                     <label htmlFor="reschedule-reason" className="block text-sm font-medium text-gray-700 mb-2">
-                      Motiv reprogramare (opțional)
+                      Grund der Verschiebung (optional)
                     </label>
                     <Textarea
                       id="reschedule-reason"
                       value={rescheduleReason}
                       onChange={(e) => setRescheduleReason(e.target.value)}
-                      placeholder="Ex: Program de lucru modificat, probleme de sănătate..."
+                      placeholder="z. B. Geänderte Arbeitszeiten, gesundheitliche Gründe …"
                       className="min-h-30 rounded-lg border-gray-300 focus:border-blue-500 focus:ring-blue-500 resize-none"
                       maxLength={500}
                       disabled={isSubmitting}
                     />
                     <p className="text-xs text-gray-500 mt-2 text-right">
-                      {rescheduleReason.length}/500 caractere
+                      {rescheduleReason.length}/500 Zeichen
                     </p>
                   </div>
                 </div>
@@ -617,7 +619,7 @@ export default function RescheduleAppointmentModal({
             disabled={isSubmitting}
             className="rounded-xl flex-1 h-11 border-gray-300 hover:bg-gray-100 hover:text-gray-900 font-medium"
           >
-            Anulează
+            Abbrechen
           </Button>
           
           {step === 'confirm' && (
@@ -630,12 +632,12 @@ export default function RescheduleAppointmentModal({
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Se procesează...
+                  Wird verarbeitet …
                 </>
               ) : (
                 <>
                   <CheckCircle className="w-4 h-4" />
-                  Confirmă
+                  Bestätigen
                 </>
               )}
             </Button>

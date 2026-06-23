@@ -1,12 +1,13 @@
-// app/(site)/avocati/components/FilterMobileModal.tsx
+// app/(site)/rechtsanwaelte/components/FilterMobileModal.tsx
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useTransition } from "react";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import type { PublicCategory } from "@/lib/services/lawyers/types";
+import { buildListUrl } from "@/lib/url/build-list-url";
+import { parseFilterSegmentsWithRegion } from "@/lib/url/parse-filters";
 
-// ✅ Types pentru filter_stats (la fel ca în FilterSidebar)
 interface LanguageStat {
   id: number;
   name: string;
@@ -17,6 +18,7 @@ interface LanguageStat {
 interface CategoryStat {
   id: string;
   title: string;
+  slug: string;
   lawyer_count: number;
 }
 
@@ -26,10 +28,17 @@ interface ExperienceRangeStat {
   lawyer_count: number;
 }
 
+interface RatingStat {
+  stars: number;
+  lawyer_count: number;
+}
+
 interface FilterStats {
   languages: LanguageStat[];
   categories: CategoryStat[];
   experience: ExperienceRangeStat[];
+  ratings?: RatingStat[];
+  cities?: string[];
 }
 
 interface FilterMobileModalProps {
@@ -37,54 +46,23 @@ interface FilterMobileModalProps {
   onClose: () => void;
   filterStats?: FilterStats;
   totalCount?: number;
+  /** Pass categories from parent (RSC) instead of fetching client-side */
+  taxonomyCategories?: PublicCategory[];
 }
-
-const AVAILABLE_LANGUAGES = [
-  "Romana",
-  "Engleza",
-  "Franceza",
-  "Germana",
-  "Italiana",
-  "Spaniola",
-  "Portugheza",
-];
 
 export function FilterMobileModal({
   isOpen,
   onClose,
   filterStats,
   totalCount,
+  taxonomyCategories = [],
 }: FilterMobileModalProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
-  // ✅ categories din taxonomie (pentru slug-uri)
-  const [categories, setCategories] = useState<PublicCategory[]>([]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadCategories() {
-      try {
-        const res = await fetch("/api/public/taxonomy", { cache: "force-cache" });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!cancelled && data?.categories) {
-          setCategories(data.categories);
-        }
-      } catch {
-        // silent
-      }
-    }
-
-    loadCategories();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // 🔒 Lock scroll pe body când modalul e deschis
+  // Lock body scroll when open
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
@@ -96,108 +74,117 @@ export function FilterMobileModal({
     };
   }, [isOpen]);
 
-  // ✅ State derivat din URL (la fel ca în FilterSidebar)
+  // ─── Parse PATH state ───
+  const cities = filterStats?.cities ?? [];
+
+  const taxonomyForParse = useMemo(
+    () => ({
+      categories: taxonomyCategories,
+      updated_at: null,
+      popular: [],
+    }),
+    [taxonomyCategories]
+  );
+
+  const pathState = useMemo(() => {
+    if (!pathname) return { regionSlug: undefined, city: undefined, categorySlug: undefined };
+    const segments = pathname
+      .replace(/^\/rechtsanwaelte\/?/, "")
+      .split("/")
+      .filter(Boolean);
+    const parsed = parseFilterSegmentsWithRegion(segments, taxonomyForParse, cities);
+    return {
+      regionSlug: parsed.regionSlug,
+      city: parsed.city,
+      categorySlug: parsed.categorySlug,
+    };
+  }, [pathname, taxonomyForParse, cities]);
+
+  // ─── Query state ───
   const selectedLanguages = searchParams.getAll("languages");
-  const selectedCategorySlugs = searchParams.getAll("category");
   const selectedExperience = searchParams.get("experience") || "";
 
-  // ✅ Helperi pentru count (identic cu FilterSidebar)
-  const getLanguageCount = (languageName: string): number => {
-    const lang = filterStats?.languages.find((l) => l.name === languageName);
-    return lang?.lawyer_count || 0;
-  };
+  // ─── Use languages from filterStats (NOT hardcoded list) ───
+  const availableLanguages = filterStats?.languages || [];
 
-  const getCategoryCount = (categoryTitle: string): number => {
-    const cat = filterStats?.categories.find((c) => c.title === categoryTitle);
-    return cat?.lawyer_count || 0;
+  // ─── Counts ───
+  const getCategoryCount = (slug: string): number => {
+    return filterStats?.categories.find((c) => c.slug === slug)?.lawyer_count || 0;
   };
 
   const totalLabel =
     typeof totalCount === "number"
-      ? `${totalCount.toLocaleString("ro-RO")} avocat${
-          totalCount === 1 ? "" : "i"
-        } disponibili`
-      : "Avocați disponibili";
+      ? `${totalCount.toLocaleString("de-AT")} ${
+          totalCount === 1 ? "Anwalt verfügbar" : "Anwälte verfügbar"
+        }`
+      : "Anwälte verfügbar";
 
-  // ✅ Languages – logic identică FilterSidebar
+  // ─── Helper: update query (preserve pathname) ───
+  const updateQuery = (updater: (params: URLSearchParams) => void) => {
+    const params = new URLSearchParams(searchParams.toString());
+    updater(params);
+    params.delete("page");
+
+    const qs = params.toString();
+    const url = qs ? `${pathname}?${qs}` : pathname;
+
+    startTransition(() => {
+      router.push(url, { scroll: false });
+    });
+  };
+
+  // Languages (query)
   const handleLanguageToggle = (language: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    const allLanguages = params.getAll("languages");
-    const isSelected = selectedLanguages.includes(language);
-
-    params.delete("languages");
-
-    const nextLanguages = isSelected
-      ? allLanguages.filter((l) => l !== language)
-      : [...allLanguages, language];
-
-    nextLanguages.forEach((lang) => params.append("languages", lang));
-    params.delete("page");
-
-    startTransition(() => {
-      router.push(`?${params.toString()}`, { scroll: false });
+    updateQuery((params) => {
+      const all = params.getAll("languages");
+      params.delete("languages");
+      if (all.includes(language)) {
+        all.filter((l) => l !== language).forEach((l) => params.append("languages", l));
+      } else {
+        [...all, language].forEach((l) => params.append("languages", l));
+      }
     });
   };
 
-  // ✅ Categories – logic IDENTICĂ FilterSidebar (acum și în mobil)
+  // Categories (PATH)
   const handleCategoryToggle = (slug: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    const allCategories = params.getAll("category");
-    const isSelected = selectedCategorySlugs.includes(slug);
+    const newCategorySlug = pathState.categorySlug === slug ? undefined : slug;
 
-    params.delete("category");
-    params.delete("category_id");
-    params.delete("subcategory");
-    params.delete("subcategory_id");
-
-    let nextCategories: string[];
-    if (isSelected) {
-      nextCategories = allCategories.filter((c) => c !== slug);
-    } else {
-      nextCategories = [...allCategories, slug];
-    }
-
-    nextCategories.forEach((c) => params.append("category", c));
-    params.delete("page");
+    const url = buildListUrl({
+      city: pathState.regionSlug ? undefined : pathState.city,
+      regionSlug: pathState.regionSlug,
+      categorySlug: newCategorySlug,
+      rating: searchParams.getAll("rating"),
+      languages: searchParams.getAll("languages").length > 0
+        ? searchParams.getAll("languages")
+        : searchParams.get("languages")?.split(",").filter(Boolean),
+      experience: searchParams.get("experience") || undefined,
+      sort: (searchParams.get("sort") as any) || undefined,
+    });
 
     startTransition(() => {
-      const qs = params.toString();
-      router.push(qs ? `?${qs}` : "?", { scroll: false });
+      router.push(url, { scroll: false });
     });
   };
 
-  // ✅ Experience – identic sidebar
+  // Experience (query)
   const handleExperienceToggle = (range: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-
-    if (selectedExperience === range) {
-      params.delete("experience");
-    } else {
-      params.set("experience", range);
-    }
-
-    params.delete("page");
-
-    startTransition(() => {
-      router.push(`?${params.toString()}`, { scroll: false });
+    updateQuery((params) => {
+      if (selectedExperience === range) params.delete("experience");
+      else params.set("experience", range);
     });
   };
 
-  // ✅ Reset toate filtrele
+  // Clear all — preserve city/region scope in path, clear everything else
   const handleClearAll = () => {
-    const params = new URLSearchParams(searchParams.toString());
-
-    params.delete("languages");
-    params.delete("category");
-    params.delete("category_id");
-    params.delete("subcategory");
-    params.delete("subcategory_id");
-    params.delete("experience");
-    params.delete("page");
+    const url = buildListUrl({
+      city: pathState.regionSlug ? undefined : pathState.city,
+      regionSlug: pathState.regionSlug,
+      // category, rating, languages, experience, sort all cleared
+    });
 
     startTransition(() => {
-      const qs = params.toString();
-      router.push(qs ? `?${qs}` : "?", { scroll: false });
+      router.push(url, { scroll: false });
       onClose();
     });
   };
@@ -219,99 +206,97 @@ export function FilterMobileModal({
           <div className="relative flex h-full flex-col">
             {/* HEADER */}
             <div className="flex items-center justify-between px-4 pt-4 bg-white">
-              <h2 className="text-xl text-text-primary font-bold">Filtre</h2>
+              <h2 className="text-lg font-semibold text-text-primary">Filter</h2>
               <button
-                onClick={onClose}
-                className="p-2.5 -ml-2 hover:bg-gray-100 rounded-sm transition-colors"
                 type="button"
+                onClick={onClose}
+                aria-label="Filter schließen"
+                className="p-2 -m-2"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 24 24"
-                  width="20px"
+                  width="24"
+                  height="24"
+                  fill="currentColor"
+                  aria-hidden="true"
                 >
-                  <path d="m13.31 12 6.89-6.89a.93.93 0 1 0-1.31-1.31L12 10.69 5.11 3.8A.93.93 0 0 0 3.8 5.11L10.69 12 3.8 18.89a.93.93 0 0 0 1.31 1.31L12 13.31l6.89 6.89a.93.93 0 1 0 1.31-1.31z"></path>
+                  <path d="m13.31 12 6.89-6.89a.93.93 0 1 0-1.31-1.31L12 10.69 5.11 3.8A.93.93 0 0 0 3.8 5.11L10.69 12 3.8 18.89a.93.93 0 0 0 1.31 1.31L12 13.31l6.89 6.89a.93.93 0 1 0 1.31-1.31z" />
                 </svg>
               </button>
             </div>
 
-            {/* CONTENT – scrollable */}
             <div className="flex-1 overflow-y-auto bg-white">
-              {/* Limbi vorbite */}
-              <section className="px-4">
-                <p className="pt-4 pb-0.5 text-base font-bold text-text-primary">
-                  Limbi vorbite
-                </p>
-                <div>
-                  {AVAILABLE_LANGUAGES.map((language) => {
-                    const isSelected = selectedLanguages.includes(language);
-                    const count = getLanguageCount(language);
-
-                    return (
-                      <label
-                        key={language}
-                        className="flex items-center gap-3 py-3.5 cursor-pointer group select-none"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => handleLanguageToggle(language)}
-                          className="peer sr-only"
-                        />
-                        <span
-                          className="
-                            inline-flex items-center justify-center
-                            w-5.5 h-5.5
-                            rounded-sm
-                            border border-input-border
-                            bg-white
-                            transition-colors
-                            group-hover:border-gray-400
-                            [&>svg]:opacity-0
-                            peer-checked:bg-[#00852f]
-                            peer-checked:border-[#00852f]
-                            peer-checked:[&>svg]:opacity-100"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            viewBox="0 0 128 128"
-                            className="w-4 h-4 text-white"
-                            aria-hidden="true"
-                          >
-                            <path
-                              d="M56.33 102a6 6 0 0 1-4.24-1.75L19.27 67.54A6.014 6.014 0 1 1 27.74 59l27.94 27.88 44-58.49a6 6 0 1 1 9.58 7.22l-48.17 64a6 6 0 0 1-4.34 2.39z"
-                              fill="currentColor"
-                            />
-                          </svg>
-                        </span>
-                        <span className="text-sm text-text-primary flex-1">
-                          {language}
-                        </span>
-                        {count > 0 && (
-                          <span className="text-sm pr-2 text-text-primary">
-                            {count}
-                          </span>
-                        )}
-                      </label>
-                    );
-                  })}
-                </div>
-              </section>
-
-              {/* Categorii */}
-              {filterStats?.categories && filterStats.categories.length > 0 && (
+              {/* Gesprochene Sprachen */}
+              {availableLanguages.length > 0 && (
                 <section className="px-4">
                   <p className="pt-4 pb-0.5 text-base font-bold text-text-primary">
-                    Categorii
+                    Gesprochene Sprachen
                   </p>
                   <div>
-                    {categories
+                    {availableLanguages.map((lang) => {
+                      const isSelected = selectedLanguages.includes(lang.name);
+
+                      return (
+                        <label
+                          key={lang.id}
+                          className="flex items-center gap-3 py-3.5 cursor-pointer group select-none"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => handleLanguageToggle(lang.name)}
+                            className="peer sr-only"
+                          />
+                          <span
+                            className="
+                              inline-flex items-center justify-center
+                              w-5.5 h-5.5
+                              rounded-sm
+                              border border-input-border
+                              bg-white
+                              transition-colors
+                              group-hover:border-gray-400
+                              [&>svg]:opacity-0
+                              peer-checked:bg-[#00852f]
+                              peer-checked:border-[#00852f]
+                              peer-checked:[&>svg]:opacity-100"
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 128 128"
+                              className="w-4 h-4 text-white"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M56.33 102a6 6 0 0 1-4.24-1.75L19.27 67.54A6.014 6.014 0 1 1 27.74 59l27.94 27.88 44-58.49a6 6 0 1 1 9.58 7.22l-48.17 64a6 6 0 0 1-4.34 2.39z"
+                                fill="currentColor"
+                              />
+                            </svg>
+                          </span>
+                          <span className="text-sm text-text-primary flex-1">{lang.name}</span>
+                          {lang.lawyer_count > 0 && (
+                            <span className="text-sm pr-2 text-text-primary">
+                              {lang.lawyer_count}
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {/* Kategorien */}
+              {taxonomyCategories.length > 0 && (
+                <section className="px-4">
+                  <p className="pt-4 pb-0.5 text-base font-bold text-text-primary">Kategorien</p>
+                  <div>
+                    {taxonomyCategories
                       .filter((cat) => cat.slug)
                       .map((cat) => {
-                        const isSelected = selectedCategorySlugs.includes(
-                          cat.slug as string
-                        );
-                        const count = getCategoryCount(cat.title);
+                        const isSelected = pathState.categorySlug === cat.slug;
+                        const count = getCategoryCount(cat.slug as string);
 
                         return (
                           <label
@@ -321,9 +306,7 @@ export function FilterMobileModal({
                             <input
                               type="checkbox"
                               checked={isSelected}
-                              onChange={() =>
-                                handleCategoryToggle(cat.slug as string)
-                              }
+                              onChange={() => handleCategoryToggle(cat.slug as string)}
                               className="peer sr-only"
                             />
                             <span
@@ -352,13 +335,9 @@ export function FilterMobileModal({
                                 />
                               </svg>
                             </span>
-                            <span className="text-sm text-text-primary flex-1">
-                              {cat.title}
-                            </span>
+                            <span className="text-sm text-text-primary flex-1">{cat.title}</span>
                             {count > 0 && (
-                              <span className="text-sm text-text-primary pr-2">
-                                {count}
-                              </span>
+                              <span className="text-sm text-text-primary pr-2">{count}</span>
                             )}
                           </label>
                         );
@@ -367,12 +346,10 @@ export function FilterMobileModal({
                 </section>
               )}
 
-              {/* Experiență */}
+              {/* Erfahrung */}
               {filterStats?.experience && filterStats.experience.length > 0 && (
                 <section className="px-4">
-                  <p className="pt-4 pb-0.5 text-base font-bold text-text-primary">
-                    Experiență
-                  </p>
+                  <p className="pt-4 pb-0.5 text-base font-bold text-text-primary">Erfahrung</p>
                   <div>
                     {filterStats.experience.map((exp) => {
                       const isSelected = selectedExperience === exp.range;
@@ -414,9 +391,7 @@ export function FilterMobileModal({
                               />
                             </svg>
                           </span>
-                          <span className="text-sm text-text-primary flex-1">
-                            {exp.label}
-                          </span>
+                          <span className="text-sm text-text-primary flex-1">{exp.label}</span>
                           <span className="text-sm text-text-primary pr-2">
                             {exp.lawyer_count}
                           </span>
@@ -437,7 +412,7 @@ export function FilterMobileModal({
                   onClick={handleClearAll}
                   className="text-sm text-start text-focus"
                 >
-                  Eliminați toate filtrele
+                  Alle Filter zurücksetzen
                 </button>
               </div>
               <div className="text-center">
@@ -447,7 +422,7 @@ export function FilterMobileModal({
                   disabled={isPending}
                   className="h-12 px-12 bg-btn-search hover:bg-btn-search-border border border-border-search text-txt-btn rounded-sm font-semibold text-base transition-all shadow-md hover:shadow-lg active:scale-95 whitespace-nowrap disabled:opacity-60"
                 >
-                  Aplică filtrele
+                  Filter anwenden
                 </button>
               </div>
             </div>

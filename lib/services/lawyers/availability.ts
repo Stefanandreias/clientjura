@@ -1,4 +1,5 @@
 import { getApiBase, jsonFetch } from "./utilis";
+import { getViennaOffsetISO } from "./vienna-time";
 import type { UUID } from "./types";
 
 /**
@@ -68,14 +69,6 @@ export async function getLawyerAvailability(
  * @param bookedAppointments Array of booked appointments
  * @param offeringId Optional offering ID to filter by
  */
-// Adaugă această funcție nouă
-function getViennaOffset(dt: Date): string {
-  const summerStart = new Date(dt.getFullYear(), 2, 29); // 29 Martie
-  const summerEnd = new Date(dt.getFullYear(), 9, 25);   // 25 Octombrie
-  return dt >= summerStart && dt < summerEnd ? '+02:00' : '+01:00';
-}
-
-// Modifică DOAR linia slotDateTime în isTimeSlotBooked:
 export function isTimeSlotBooked(
   time: string,
   date: string,
@@ -83,9 +76,8 @@ export function isTimeSlotBooked(
   offeringId?: string
 ): boolean {
   // ✅ Tratăm ora ca Vienna time, nu ora browserului
-  const dt = new Date(`${date}T${time}:00`);
-  const viennaOffset = getViennaOffset(dt);
-  const slotDateTime = new Date(`${date}T${time}:00${viennaOffset}`);
+  // (offset real, calculat cu Intl — vezi vienna-time.ts)
+  const slotDateTime = new Date(`${date}T${time}:00${getViennaOffsetISO(date, time)}`);
 
   return bookedAppointments.some(apt => {
     if (offeringId && apt.offering_id !== offeringId) {

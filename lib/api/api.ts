@@ -19,13 +19,22 @@ function getCookie(name: string) {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
-function hasRefreshCookie() {
-  return (
-    getCookie("refresh") ||
-    getCookie("refresh_token") ||
-    getCookie("refreshToken") ||
-    null
-  );
+// Cookie-ul de refresh este HttpOnly (setat de Django) — nu poate fi citit din
+// document.cookie, deci prezența lui nu se poate detecta din JavaScript.
+// La 401 încercăm refresh necondiționat; backend-ul răspunde 400/401 dacă lipsește.
+
+// Rute pe care 401/400 este un răspuns „normal" (credențiale greșite, OTP invalid
+// etc.) — aici nu are sens refresh + retry.
+const NO_REFRESH_PATHS = [
+  "/token/refresh",
+  "/login",
+  "/signup",
+  "/verify-otp",
+  "/google-login",
+];
+
+function shouldAttemptRefresh(path: string): boolean {
+  return !NO_REFRESH_PATHS.some((p) => path.includes(p));
 }
 
 function withCsrf(headers: HeadersInit, method: HttpMethod): HeadersInit {
@@ -78,28 +87,34 @@ async function request<T>(
 
   const url = makeUrl(path);
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 20_000);
-
-  const doFetch = async (): Promise<Response> =>
-    fetch(url, {
-      method,
-      credentials: "include",
-      headers,
-      body:
-        method === "GET"
-          ? undefined
-          : isJSON
-          ? JSON.stringify(options.body ?? {})
-          : options.body,
-      cache: "no-store",
-      signal: controller.signal,
-    }).finally(() => clearTimeout(timeout));
+  // Controller/timeout per încercare, ca retry-ul de după refresh să aibă
+  // propriul timeout (cel vechi era deja consumat de prima cerere).
+  const doFetch = async (): Promise<Response> => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 20_000);
+    try {
+      return await fetch(url, {
+        method,
+        credentials: "include",
+        headers,
+        body:
+          method === "GET"
+            ? undefined
+            : isJSON
+            ? JSON.stringify(options.body ?? {})
+            : options.body,
+        cache: "no-store",
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+  };
 
   let res = await doFetch();
 
-  if (res.status === 401 && hasRefreshCookie()) {
-    const refreshed = await refreshToken();
+  if (res.status === 401 && shouldAttemptRefresh(path)) {
+    const refreshed = await refreshAccessToken();
     if (refreshed) {
       headers = withAuth(headers);
       res = await doFetch();
@@ -132,6 +147,29 @@ async function request<T>(
 
   if (res.status === 204) return undefined as unknown as T;
   return (await res.json()) as T;
+}
+
+/**
+ * Helper autentificat partajat pentru serviciile din lib/services/*.
+ * Identic cu transportul folosit intern de `api.*`:
+ *  - Authorization: Bearer <access_token> (dacă există)
+ *  - credentials: "include" + timeout 20s (configurabil prin timeoutMs)
+ *  - refresh-on-401 cu retry o singură dată (mutex pe refresh)
+ *  - body JSON serializat automat; FormData/Blob trimise ca atare
+ * Erorile aruncate au .status și .body (răspunsul DRF parsat).
+ */
+export const authedRequest = request;
+
+// Mutex: mai multe 401-uri simultane declanșează un singur request de refresh.
+let refreshInFlight: Promise<boolean> | null = null;
+
+function refreshAccessToken(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = refreshToken().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
 }
 
 async function refreshToken(): Promise<boolean> {
@@ -207,8 +245,9 @@ async function ensureCsrfToken(): Promise<void> {
 
 // ——— AUTH
 export const api = {
-  checkEmailAvailability: (email: string) =>
-    request<ApiMessage>("/api/user/check-email", { method: "POST", body: { email } }),
+  // Backend-ul (CheckEmailView) respinge cu 400 cererile fără turnstile_token.
+  checkEmailAvailability: (email: string, turnstile_token: string) =>
+    request<ApiMessage>("/api/user/check-email", { method: "POST", body: { email, turnstile_token } }),
 
   signup: (payload: {
     email: string;
@@ -299,12 +338,13 @@ export const api = {
   },
   
   // 1. Metoda nouă pentru detectarea opțiunilor (Booking style)
-  checkRecoveryMethods: (email: string) =>
+  // Backend-ul (CheckRecoveryMethodsView) respinge cu 400 cererile fără turnstile_token.
+  checkRecoveryMethods: (email: string, turnstile_token: string) =>
     request<{
       has_email: boolean;
       has_phone: boolean;
       phone_masked: string | null;
-    }>("/api/user/check-recovery-methods", { method: "POST", body: { email } }),
+    }>("/api/user/check-recovery-methods", { method: "POST", body: { email, turnstile_token } }),
 
   // 2. Metoda actualizată care trimite și "method" (email sau sms)
   forgotPassword: (identifier: string, method: "email" | "sms") =>

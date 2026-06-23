@@ -28,8 +28,7 @@ export default function RecoveryPage() {
     setLoading(true);
 
     try {
-      const res = await (api as any).checkRecoveryMethods(email, turnstileToken);
-      console.log("Metode primite:", res);
+      await api.checkRecoveryMethods(email, turnstileToken);
       setStep("select_method");
     } catch (err: any) {
       setError(err.message || "A apărut o eroare la verificarea contului.");

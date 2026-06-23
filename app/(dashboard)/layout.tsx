@@ -2,9 +2,11 @@ import type { Metadata } from 'next';
 import Sidebar from '@/components/dashboard/Sidebar';
 import Header from "@/components/global/Header";
 
+// Privater Bereich: nicht indexieren (keine öffentliche SEO-Seite).
 export const metadata: Metadata = {
-  title: 'My Account',
-  description: 'Manage your account settings and bookings',
+  title: 'Mein Konto',
+  description: 'Verwalten Sie Ihre Kontoeinstellungen und Termine.',
+  robots: { index: false, follow: false },
 };
 
 export default function DashboardLayout({

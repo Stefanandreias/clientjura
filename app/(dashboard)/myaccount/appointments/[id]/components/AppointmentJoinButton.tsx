@@ -64,30 +64,30 @@ export default function AppointmentJoinButton({ appointment }: Props) {
 
   if (now < earliestJoinTime) {
     state = 'disabled';
-    title = 'Sesiune video';
-    subtitle = `Disponibil în: ${formatTimeLeft(earliestJoinTime)}`;
+    title = 'Videositzung';
+    subtitle = `Verfügbar in: ${formatTimeLeft(earliestJoinTime)}`;
     Icon = Lock;
-  } 
+  }
   else if (now >= earliestJoinTime && now < start) {
     state = 'active';
-    title = 'Intră în Apel (Devreme)';
-    subtitle = `Începe oficial în ${formatTimeLeft(start)}`;
-  } 
+    title = 'Anruf beitreten (früh)';
+    subtitle = `Beginnt offiziell in ${formatTimeLeft(start)}`;
+  }
   else if (now >= start && now < end) {
     state = 'active';
-    title = 'Intră în Apel';
-    subtitle = 'Avocatul te așteaptă';
-  } 
+    title = 'Anruf beitreten';
+    subtitle = 'Der Anwalt erwartet Sie';
+  }
   else if (now >= end && now < hardStopTime) {
     state = 'warning';
-    title = 'Timp limită - Intră acum';
-    subtitle = `Se închide în: ${formatTimeLeft(hardStopTime)}`;
+    title = 'Letzte Möglichkeit – Jetzt beitreten';
+    subtitle = `Schließt in: ${formatTimeLeft(hardStopTime)}`;
     Icon = AlertTriangle;
-  } 
+  }
   else {
     state = 'disabled';
-    title = 'Sesiune Expirată';
-    subtitle = 'Timpul alocat a expirat';
+    title = 'Sitzung abgelaufen';
+    subtitle = 'Die vorgesehene Zeit ist abgelaufen';
     Icon = Clock;
   }
 
@@ -137,10 +137,10 @@ export default function AppointmentJoinButton({ appointment }: Props) {
         </div>
         <div className="flex flex-col">
           <span className="text-[11px] font-bold text-gray-800 uppercase tracking-tight">
-            Conexiune securizată
+            Sichere Verbindung
           </span>
           <p className="text-[10px] text-gray-600 leading-relaxed mt-0.5">
-            Cameră virtuală privată criptată end-to-end.
+            Privater, Ende-zu-Ende-verschlüsselter virtueller Raum.
           </p>
         </div>
       </div>

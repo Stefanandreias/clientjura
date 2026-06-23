@@ -18,7 +18,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
-import { upsertDirectReview } from "@/lib/review";
+import { getMyReviews, upsertDirectReview } from "@/lib/review";
 import { TokenStorage } from "@/lib/cookies/token-storage";
 import type { ReviewPublicItem } from "@/lib/review";
 
@@ -308,16 +308,14 @@ function useClientRole(): "client" | "other" | "unauthenticated" {
   useEffect(() => {
     // Acest cod rulează exclusiv pe client, după prima randare
     const token = TokenStorage.getAccessToken();
-    console.log("[useClientRole] token:", token ? "exists" : "null");
-    
+
     if (!token) {
       setRole("unauthenticated");
       return;
     }
-    
+
     try {
       const payload = JSON.parse(atob(token.split(".")[1]));
-      console.log("[useClientRole] payload:", payload);
       setRole(payload?.role === "client" ? "client" : "other");
     } catch {
       setRole("unauthenticated");
@@ -342,28 +340,14 @@ function DirectReviewForm({ lawyerId }: { lawyerId: string }) {
   const [hasReviewed, setHasReviewed] = useState<boolean | null>(null);
 
   // Verificăm dacă clientul a lăsat deja o recenzie
+  // (getMyReviews → authedRequest: Bearer + refresh-on-401, vezi lib/review/review.ts)
   useEffect(() => {
     if (role !== "client") return;
 
     const checkExistingReview = async () => {
       try {
-        const token = TokenStorage.getAccessToken();
-        if (!token) return;
-
-        const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") || "";
-        const res = await fetch(`${baseUrl}/api/reviews/client/?lawyer_id=${lawyerId}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-        
-        if (res.ok) {
-          const data = await res.json();
-          const reviews = Array.isArray(data) ? data : (data.results || []);
-          setHasReviewed(reviews.length > 0);
-        } else {
-          setHasReviewed(false);
-        }
+        const reviews = await getMyReviews({ lawyer_id: lawyerId });
+        setHasReviewed(reviews.length > 0);
       } catch (err) {
         console.error("Fehler beim Prüfen der Bewertung:", err);
         setHasReviewed(false);

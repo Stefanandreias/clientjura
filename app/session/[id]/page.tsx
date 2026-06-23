@@ -5,8 +5,7 @@ import { useRouter } from 'next/navigation';
 import DailyIframe, { DailyCall } from '@daily-co/daily-js';
 import { videoSessionService } from '@/lib/services/lawyers/videoSession';
 import { toast } from 'react-hot-toast';
-import { Loader2, FileText, LogOut, VideoOff, Camera, CheckCircle2 } from 'lucide-react';
-import FileSharingPanel from './components/FileSharingPanel';
+import { Loader2, LogOut, VideoOff, Camera, CheckCircle2 } from 'lucide-react';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -24,7 +23,6 @@ export default function SessionPage({ params }: PageProps) {
   
   const [status, setStatus] = useState<AppStatus>('loading');
   const [debugMsg, setDebugMsg] = useState<string>('Inițializare...');
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
   // --- 1. CLEANUP LOGIC ---
   const destroyCall = useCallback(async () => {
@@ -126,7 +124,6 @@ export default function SessionPage({ params }: PageProps) {
   }, [appointmentId, destroyCall, status]);
 
   const forceActive = () => setStatus('active');
-  const toggleSidebar = () => setIsSidebarOpen(prev => !prev);
 
   // --- ERROR UI ---
   if (status === 'error') {
@@ -193,19 +190,8 @@ export default function SessionPage({ params }: PageProps) {
           {/* ✅ MOBILE FIX 2: pb-[env(safe-area-inset-bottom)] protejează butoanele de linia de jos a iPhone-ului */}
           <div className="bg-white border-t border-gray-100 flex items-center justify-between md:justify-center px-6 shrink-0 z-20 gap-4
                           h-16 md:h-20 pb-[env(safe-area-inset-bottom)] md:pb-0 box-content">
-            
-            <button 
-                onClick={toggleSidebar} 
-                className={`hidden md:flex items-center gap-2 px-6 py-3 rounded-full text-sm font-bold uppercase transition-all
-                  ${isSidebarOpen 
-                    ? 'bg-blue-50 text-blue-600 ring-1 ring-blue-100' 
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-            >
-              <FileText size={18} /> 
-              {isSidebarOpen ? "Ascunde Fișiere" : "Documente"}
-            </button>
 
-            <button 
+            <button
                 onClick={handleLeave} 
                 className="w-full md:w-auto flex items-center justify-center gap-2 px-8 py-3 bg-red-50 text-red-600 rounded-full text-sm font-bold uppercase hover:bg-red-100 transition-colors ring-1 ring-red-100"
             >
@@ -214,13 +200,6 @@ export default function SessionPage({ params }: PageProps) {
             </button>
           </div>
         </div>
-
-        {/* SIDEBAR DOCUMENTE: Ascuns complet pe mobile */}
-        {isSidebarOpen && (
-          <div className="hidden md:flex w-[30%] min-w-[350px] flex-col bg-white border-l border-gray-100 shadow-2xl animate-in slide-in-from-right duration-300 relative z-20">
-             <FileSharingPanel appointmentId={appointmentId} onClose={() => setIsSidebarOpen(false)} />
-          </div>
-        )}
       </div>
     </div>
   );

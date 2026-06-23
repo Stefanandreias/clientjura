@@ -7,7 +7,9 @@ export {
   getPublicLawyersRSC,
   buildPublicLawyersUrl,
   getPublicLawyerProfileRSC,
+  getNewLawyersRSC,
 } from "./lawyers.ssr";
+export type { NewLawyersMode, NewLawyersResponse } from "./lawyers.ssr";
 export { getFilteredLawyersRSC, buildFilteredLawyersUrl } from "./filters"; // ✅ NEW
 export { getHomeSearchDataRSC } from "./search.ssr";
 export type { HomeSearchInitData } from "./search.ssr";

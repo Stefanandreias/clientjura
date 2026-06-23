@@ -59,7 +59,7 @@ export default function MobileNav({ open, onClose }: MobileNavProps) {
           aria-modal="true"
           role="dialog"
           aria-label="Mobiles Navigationsmenü"
-          className="fixed inset-0 z-999"
+          className="fixed inset-0 z-[999]"
           initial="hidden"
           animate="visible"
           exit="hidden"
@@ -99,45 +99,33 @@ export default function MobileNav({ open, onClose }: MobileNavProps) {
             <div className="flex-1 overflow-y-auto flex flex-col">
               <nav className="px-4 py-4 flex flex-col gap-2">
                 <MobileItem 
-                  href="/devino-partener" 
+                  href="https://join.juravia.at" 
                   label="Partner werden" 
                   icon={<PartnerIcon />}
                   onClick={onClose} 
                 />
                 <MobileItem 
-                  href="/support" 
-                  label="Support" 
+                  href="/help" 
+                  label="Help" 
                   icon={<SupportIcon />}
                   onClick={onClose} 
                 />
                 <MobileItem 
-                  href="/termeni-si-conditii" 
-                  label="Nutzungsbedingungen" 
+                  href="/help/agb" 
+                  label="AGB" 
                   icon={<TermsIcon />}
                   onClick={onClose} 
                 />
                 <MobileItem 
-                  href="/confidentialitate" 
-                  label="Datenschutz" 
+                  href="/help/datenschutz" 
+                  label="Datenschutz & Cookies" 
                   icon={<PrivacyIcon />}
-                  onClick={onClose} 
-                />
-                <MobileExternalItem 
-                  href="https://portal.juravia.at" 
-                  label="Gerichtsverfahren" 
-                  icon={<ScaleIcon />}
                   onClick={onClose} 
                 />
                 <MobileExternalItem 
                   href="https://news.juravia.at" 
                   label="Rechtliche Artikel" 
                   icon={<ArticleIcon />}
-                  onClick={onClose} 
-                />
-                <MobileExternalItem 
-                  href="https://press.juravia.at" 
-                  label="Pressezentrum" 
-                  icon={<PressIcon />}
                   onClick={onClose} 
                 />
               </nav>
@@ -172,11 +160,27 @@ export default function MobileNav({ open, onClose }: MobileNavProps) {
 }
 
 /* ---- Subcomponente ---- */
-function MobileItem({ href, label, icon, onClick }: { href: string; label: string; icon: React.ReactNode; onClick: () => void }) {
+function MobileItem({ 
+  href, 
+  label, 
+  icon, 
+  onClick, 
+  target, 
+  rel 
+}: { 
+  href: string; 
+  label: string; 
+  icon: React.ReactNode; 
+  onClick: () => void; 
+  target?: string; 
+  rel?: string; 
+}) {
   return (
     <Link
       href={href}
       onClick={onClick}
+      target={target}
+      rel={rel}
       className="flex items-center justify-between px-3 py-4 rounded-lg hover:bg-gray-100 transition-colors group"
     >
       <div className="flex items-center gap-3">
@@ -190,7 +194,17 @@ function MobileItem({ href, label, icon, onClick }: { href: string; label: strin
   );
 }
 
-function MobileExternalItem({ href, label, icon, onClick }: { href: string; label: string; icon: React.ReactNode; onClick: () => void }) {
+function MobileExternalItem({ 
+  href, 
+  label, 
+  icon, 
+  onClick 
+}: { 
+  href: string; 
+  label: string; 
+  icon: React.ReactNode; 
+  onClick: () => void 
+}) {
   return (
     <a
       href={href}

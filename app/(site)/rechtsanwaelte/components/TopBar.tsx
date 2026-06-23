@@ -1,36 +1,73 @@
-// app/(site)/avocati/components/TopBar.tsx
+// app/(site)/rechtsanwaelte/components/TopBar.tsx
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import type { PublicCategory } from "@/lib/services/lawyers/types";
+import { buildListUrl } from "@/lib/url/build-list-url";
+import { parseFilterSegmentsWithRegion } from "@/lib/url/parse-filters";
 
 type TopBarProps = {
   title: string;
   resultCount: number;
   currentSort?: string;
   city?: string;
-  categories?: PublicCategory[]; // ✅ OPTIMIZARE: primim de la părinte
+  categories?: PublicCategory[];
+  /** Cities list — needed to resolve city slug from path */
+  cities?: string[];
 };
 
-export function TopBar({ 
-  title, 
-  resultCount, 
-  currentSort, 
+export function TopBar({
+  resultCount,
+  currentSort,
   city,
-  categories = [] 
+  categories = [],
+  cities = [],
 }: TopBarProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // --- Extract params ---
-  const selectedLanguages = searchParams.getAll("languages");
-  const selectedCategorySlugs = searchParams.getAll("category");
-  const selectedExperience = searchParams.get("experience");
+  // ─── Parse PATH state (city + active category) ───
+  const taxonomyForParse = useMemo(
+    () => ({
+      categories,
+      updated_at: null,
+      popular: [],
+    }),
+    [categories]
+  );
 
-  // ✅ OPTIMIZARE: Memoizare labels și display values
+  const pathState = useMemo(() => {
+    if (!pathname) return { regionSlug: undefined, city: undefined, categorySlug: undefined };
+    const segments = pathname
+      .replace(/^\/rechtsanwaelte\/?/, "")
+      .split("/")
+      .filter(Boolean);
+    const parsed = parseFilterSegmentsWithRegion(segments, taxonomyForParse, cities);
+    return {
+      regionSlug: parsed.regionSlug,
+      city: parsed.city,
+      categorySlug: parsed.categorySlug,
+    };
+  }, [pathname, taxonomyForParse, cities]);
+
+  // ─── Secondary filters from query ───
+  const selectedLanguages = searchParams.getAll("languages");
+  const selectedExperience = searchParams.get("experience");
+  // Rating can be multi-valued (?rating=5&rating=4). Sort desc for stable display.
+  const selectedRatings = useMemo(
+    () => searchParams.getAll("rating").slice().sort((a, b) => Number(b) - Number(a)),
+    [searchParams]
+  );
+
+  const getRatingLabel = useCallback(
+    (stars: string): string => (stars === "1" ? "1 Stern" : `${stars} Sterne`),
+    []
+  );
+
   const getExperienceLabel = useCallback((range: string): string => {
     const labels: Record<string, string> = {
       "1-3": "1–3 Jahre",
@@ -42,112 +79,133 @@ export function TopBar({
   }, []);
 
   const displayTitle = useMemo(() => {
-    return city 
+    return city
       ? `${city}: ${resultCount.toLocaleString("de-AT")} ${
           resultCount === 1 ? "Anwalt wurde gefunden" : "Anwälte wurden gefunden"
         }`
-      : `Anwälte: ${resultCount.toLocaleString("de-AT")} Ergebnis${
-          resultCount === 1 ? "" : "se"
+      : `Anwälte: ${resultCount.toLocaleString("de-AT")} ${
+          resultCount === 1 ? "Ergebnis" : "Ergebnisse"
         }`;
   }, [city, resultCount]);
 
-  // Close dropdown when clicking outside
+  // Close dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsDropdownOpen(false);
       }
     };
-
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // ✅ OPTIMIZARE: useCallback pentru toate handlers
-  const handleSortChange = useCallback((sort: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    
-    if (sort === "relevance") {
-      params.delete("sort");
-    } else {
-      params.set("sort", sort);
-    }
-    
-    params.delete("page");
-    setIsDropdownOpen(false);
+  // ─── Helper: update query, preserving pathname ───
+  const updateQuery = useCallback(
+    (updater: (params: URLSearchParams) => void) => {
+      const params = new URLSearchParams(searchParams.toString());
+      updater(params);
+      params.delete("page");
 
-    router.push(`?${params.toString()}`, { scroll: false });
-  }, [searchParams, router]);
+      const qs = params.toString();
+      const url = qs ? `${pathname}?${qs}` : pathname;
 
-  const handleRemoveLanguage = useCallback((language: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    const allLanguages = params.getAll("languages");
-    
-    params.delete("languages");
-    allLanguages
-      .filter((lang) => lang !== language)
-      .forEach((lang) => params.append("languages", lang));
-    
-    params.delete("page");
-    router.push(`?${params.toString()}`, { scroll: false });
-  }, [searchParams, router]);
+      router.push(url, { scroll: false });
+    },
+    [searchParams, pathname, router]
+  );
 
-  const handleRemoveCategory = useCallback((slug: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    const allCategories = params.getAll("category");
+  // ─── Sort (query) ───
+  const handleSortChange = useCallback(
+    (sort: string) => {
+      updateQuery((params) => {
+        if (sort === "relevance") params.delete("sort");
+        else params.set("sort", sort);
+      });
+      setIsDropdownOpen(false);
+    },
+    [updateQuery]
+  );
 
-    params.delete("category");
-    allCategories
-      .filter((c) => c !== slug)
-      .forEach((c) => params.append("category", c));
+  // ─── Remove language (query) ───
+  const handleRemoveLanguage = useCallback(
+    (language: string) => {
+      updateQuery((params) => {
+        const all = params.getAll("languages");
+        params.delete("languages");
+        all.filter((lang) => lang !== language).forEach((lang) => params.append("languages", lang));
+      });
+    },
+    [updateQuery]
+  );
 
-    params.delete("category_id");
-    params.delete("subcategory");
-    params.delete("subcategory_id");
+  // ─── Remove category (PATH) — rebuild URL ───
+  const handleRemoveCategory = useCallback(() => {
+    const url = buildListUrl({
+      city: pathState.regionSlug ? undefined : pathState.city,
+      regionSlug: pathState.regionSlug,
+      categorySlug: undefined,
+      rating: searchParams.getAll("rating"),
+      languages: searchParams.getAll("languages").length > 0
+        ? searchParams.getAll("languages")
+        : searchParams.get("languages")?.split(",").filter(Boolean),
+      experience: searchParams.get("experience") || undefined,
+      sort: (searchParams.get("sort") as any) || undefined,
+    });
 
-    params.delete("page");
-    const qs = params.toString();
-    router.push(qs ? `?${qs}` : "?", { scroll: false });
-  }, [searchParams, router]);
+    router.push(url, { scroll: false });
+  }, [pathState.regionSlug, pathState.city, searchParams, router]);
 
+  // ─── Remove experience (query) ───
   const handleRemoveExperience = useCallback(() => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("experience");
-    params.delete("page");
-    router.push(`?${params.toString()}`, { scroll: false });
-  }, [searchParams, router]);
+    updateQuery((params) => {
+      params.delete("experience");
+    });
+  }, [updateQuery]);
 
-  // ✅ OPTIMIZARE: Memoizare sort label și options
+  // ─── Remove a single rating value (query) — preserves other ratings + scope ───
+  const handleRemoveRating = useCallback(
+    (stars: string) => {
+      updateQuery((params) => {
+        const all = params.getAll("rating");
+        params.delete("rating");
+        all.filter((r) => r !== stars).forEach((r) => params.append("rating", r));
+      });
+    },
+    [updateQuery]
+  );
+
   const sortLabel = useMemo(() => {
-    return currentSort === "price_from" ? "Preis aufsteigend" :
-           currentSort === "-price_from" ? "Preis absteigend" :
-           "Relevanz";
+    return currentSort === "price_from"
+      ? "Preis aufsteigend"
+      : currentSort === "-price_from"
+        ? "Preis absteigend"
+        : "Relevanz";
   }, [currentSort]);
 
-  const sortOptions = useMemo(() => [
-    { value: "relevance", label: "Relevanz" },
-    { value: "price_from", label: "Preis aufsteigend" },
-    { value: "-price_from", label: "Preis absteigend" },
-  ], []);
-
-  // ✅ OPTIMIZARE: Memoizare active badges
-  const activeCategoryBadges = useMemo(() =>
-    categories.filter(
-      (cat) => cat.slug && selectedCategorySlugs.includes(cat.slug)
-    ),
-    [categories, selectedCategorySlugs]
+  const sortOptions = useMemo(
+    () => [
+      { value: "relevance", label: "Relevanz" },
+      { value: "price_from", label: "Preis aufsteigend" },
+      { value: "-price_from", label: "Preis absteigend" },
+    ],
+    []
   );
+
+  // Active category badge (resolved from path)
+  const activeCategoryBadge = useMemo(() => {
+    if (!pathState.categorySlug) return null;
+    const cat = categories.find((c) => c.slug === pathState.categorySlug);
+    return cat ? { id: cat.id, title: cat.title, slug: cat.slug } : null;
+  }, [pathState.categorySlug, categories]);
 
   return (
     <div className="hidden lg:block bg-white mb-4">
-      {/* Header Section - Dynamic H1 */}
       <div className="mb-2">
         <h1 className="text-xl font-bold text-fg">{displayTitle}</h1>
       </div>
 
-      {/* Filters Bar */}
       <div className="flex flex-wrap items-center gap-3">
-        {/* Sort Dropdown Button */}
+        {/* Sort dropdown */}
         <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
@@ -156,38 +214,36 @@ export function TopBar({
             aria-expanded={isDropdownOpen}
             aria-haspopup="true"
           >
-            {/* Left Icon - Sort Arrows */}
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16px" data-rtl-flip="true">
-              <path d="M10.28 15.22a.75.75 0 0 1 0 1.06l-4.5 4.5a.8.8 0 0 1-.24.16.73.73 0 0 1-.58 0 .8.8 0 0 1-.24-.16l-4.5-4.5a.75.75 0 1 1 1.06-1.06l3.22 3.22V3.75a.75.75 0 0 1 1.5 0v14.69l3.22-3.22a.75.75 0 0 1 1.06 0m13.5-7.5-4.5-4.5a.8.8 0 0 0-.28-.16.73.73 0 0 0-.58 0 .8.8 0 0 0-.24.16l-4.5 4.5a.75.75 0 1 0 1.06 1.06L18 5.56v14.69a.75.75 0 0 0 1.5 0V5.56l3.22 3.22a.75.75 0 0 0 1.06 0 .75.75 0 0 0 0-1.06"></path>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              width="16px"
+              data-rtl-flip="true"
+            >
+              <path d="M10.28 15.22a.75.75 0 0 1 0 1.06l-4.5 4.5a.8.8 0 0 1-.24.16.73.73 0 0 1-.58 0 .8.8 0 0 1-.24-.16l-4.5-4.5a.75.75 0 1 1 1.06-1.06l3.22 3.22V3.75a.75.75 0 0 1 1.5 0v14.69l3.22-3.22a.75.75 0 0 1 1.06 0m13.5-7.5-4.5-4.5a.8.8 0 0 0-.28-.16.73.73 0 0 0-.58 0 .8.8 0 0 0-.24.16l-4.5 4.5a.75.75 0 1 0 1.06 1.06L18 5.56v14.69a.75.75 0 0 0 1.5 0V5.56l3.22 3.22a.75.75 0 0 0 1.06 0 .75.75 0 0 0 0-1.06" />
             </svg>
             <span>Sortieren nach: {sortLabel}</span>
-            
-            {/* Right Icon - Chevron/Diamond */}
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16px">
-              <path d="M12 20.09a1.24 1.24 0 0 1-.88-.36L6 14.61a.75.75 0 1 1 1.06-1.06L12 18.49l4.94-4.94A.75.75 0 0 1 18 14.61l-5.12 5.12a1.24 1.24 0 0 1-.88.36m6-9.46a.75.75 0 0 0 0-1.06l-5.12-5.11a1.24 1.24 0 0 0-1.754-.006l-.006.006L6 9.57a.75.75 0 0 0 0 1.06.74.74 0 0 0 1.06 0L12 5.7l4.94 4.93a.73.73 0 0 0 .53.22c.2 0 .39-.078.53-.22"></path>
+              <path d="M12 20.09a1.24 1.24 0 0 1-.88-.36L6 14.61a.75.75 0 1 1 1.06-1.06L12 18.49l4.94-4.94A.75.75 0 0 1 18 14.61l-5.12 5.12a1.24 1.24 0 0 1-.88.36m6-9.46a.75.75 0 0 0 0-1.06l-5.12-5.11a1.24 1.24 0 0 0-1.754-.006l-.006.006L6 9.57a.75.75 0 0 0 0 1.06.74.74 0 0 0 1.06 0L12 5.7l4.94 4.93a.73.73 0 0 0 .53.22c.2 0 .39-.078.53-.22" />
             </svg>
           </button>
 
-          {/* Dropdown Menu */}
           {isDropdownOpen && (
-            <div 
+            <div
               className="absolute top-full left-0 mt-2 w-64 bg-white border border-gray-200 rounded-lg shadow-lg py-2 z-50"
               role="menu"
               aria-orientation="vertical"
             >
               {sortOptions.map((option) => {
                 const isActive =
-                  (option.value === "relevance" && !currentSort) ||
-                  option.value === currentSort;
+                  (option.value === "relevance" && !currentSort) || option.value === currentSort;
 
                 return (
                   <button
                     key={option.value}
                     onClick={() => handleSortChange(option.value)}
                     className={`w-full text-left px-4 py-3 hover:bg-gray-100 text-sm transition-colors ${
-                      isActive
-                        ? "bg-gray-50 text-fg font-medium"
-                        : "text-fg hover:bg-gray-50"
+                      isActive ? "bg-gray-50 text-fg font-medium" : "text-fg hover:bg-gray-50"
                     }`}
                     role="menuitem"
                     aria-current={isActive ? "true" : undefined}
@@ -200,7 +256,7 @@ export function TopBar({
           )}
         </div>
 
-        {/* Active Filter Badges - Languages */}
+        {/* Languages badges (query) */}
         {selectedLanguages.map((language) => (
           <button
             key={language}
@@ -209,28 +265,38 @@ export function TopBar({
             aria-label={`Filter entfernen: ${language}`}
           >
             <span>{language}</span>
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16px" fill="currentColor">
-              <path d="m13.31 12 6.89-6.89a.93.93 0 1 0-1.31-1.31L12 10.69 5.11 3.8A.93.93 0 0 0 3.8 5.11L10.69 12 3.8 18.89a.93.93 0 0 0 1.31 1.31L12 13.31l6.89 6.89a.93.93 0 1 0 1.31-1.31z"></path>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              width="16px"
+              fill="currentColor"
+            >
+              <path d="m13.31 12 6.89-6.89a.93.93 0 1 0-1.31-1.31L12 10.69 5.11 3.8A.93.93 0 0 0 3.8 5.11L10.69 12 3.8 18.89a.93.93 0 0 0 1.31 1.31L12 13.31l6.89 6.89a.93.93 0 1 0 1.31-1.31z" />
             </svg>
           </button>
         ))}
 
-        {/* Active Filter Badges - Categories */}
-        {activeCategoryBadges.map((cat) => (
+        {/* Active category badge (path) */}
+        {activeCategoryBadge && (
           <button
-            key={cat.id}
-            onClick={() => handleRemoveCategory(cat.slug as string)}
+            key={activeCategoryBadge.id}
+            onClick={handleRemoveCategory}
             className="inline-flex items-center gap-2 px-4 py-2 bg-filterbg border border-border-filter text-border-filter text-sm font-medium rounded-full hover:bg-filterbg transition-colors group"
-            aria-label={`Filter entfernen: ${cat.title}`}
+            aria-label={`Filter entfernen: ${activeCategoryBadge.title}`}
           >
-            <span>{cat.title}</span>
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16px" fill="currentColor">
-              <path d="m13.31 12 6.89-6.89a.93.93 0 1 0-1.31-1.31L12 10.69 5.11 3.8A.93.93 0 0 0 3.8 5.11L10.69 12 3.8 18.89a.93.93 0 0 0 1.31 1.31L12 13.31l6.89 6.89a.93.93 0 1 0 1.31-1.31z"></path>
+            <span>{activeCategoryBadge.title}</span>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              width="16px"
+              fill="currentColor"
+            >
+              <path d="m13.31 12 6.89-6.89a.93.93 0 1 0-1.31-1.31L12 10.69 5.11 3.8A.93.93 0 0 0 3.8 5.11L10.69 12 3.8 18.89a.93.93 0 0 0 1.31 1.31L12 13.31l6.89 6.89a.93.93 0 1 0 1.31-1.31z" />
             </svg>
           </button>
-        ))}
+        )}
 
-        {/* ✅ Active Filter Badge - Experience */}
+        {/* Experience badge (query) */}
         {selectedExperience && (
           <button
             onClick={handleRemoveExperience}
@@ -238,11 +304,36 @@ export function TopBar({
             aria-label={`Filter entfernen: ${getExperienceLabel(selectedExperience)}`}
           >
             <span>{getExperienceLabel(selectedExperience)}</span>
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16px" fill="currentColor">
-              <path d="m13.31 12 6.89-6.89a.93.93 0 1 0-1.31-1.31L12 10.69 5.11 3.8A.93.93 0 0 0 3.8 5.11L10.69 12 3.8 18.89a.93.93 0 0 0 1.31 1.31L12 13.31l6.89 6.89a.93.93 0 1 0 1.31-1.31z"></path>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              width="16px"
+              fill="currentColor"
+            >
+              <path d="m13.31 12 6.89-6.89a.93.93 0 1 0-1.31-1.31L12 10.69 5.11 3.8A.93.93 0 0 0 3.8 5.11L10.69 12 3.8 18.89a.93.93 0 0 0 1.31 1.31L12 13.31l6.89 6.89a.93.93 0 1 0 1.31-1.31z" />
             </svg>
           </button>
         )}
+
+        {/* Rating badges (query, multi-valued) */}
+        {selectedRatings.map((stars) => (
+          <button
+            key={`rating-${stars}`}
+            onClick={() => handleRemoveRating(stars)}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-filterbg border border-border-filter text-border-filter text-sm font-medium rounded-full hover:bg-filterbg transition-colors group"
+            aria-label={`Filter entfernen: ${getRatingLabel(stars)}`}
+          >
+            <span>{getRatingLabel(stars)}</span>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              width="16px"
+              fill="currentColor"
+            >
+              <path d="m13.31 12 6.89-6.89a.93.93 0 1 0-1.31-1.31L12 10.69 5.11 3.8A.93.93 0 0 0 3.8 5.11L10.69 12 3.8 18.89a.93.93 0 0 0 1.31 1.31L12 13.31l6.89 6.89a.93.93 0 1 0 1.31-1.31z" />
+            </svg>
+          </button>
+        ))}
       </div>
     </div>
   );

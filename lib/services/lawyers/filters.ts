@@ -8,6 +8,8 @@ import type { Paginated, PublicLawyerCard } from "./types";
 /** Extended params with filters */
 export type FilterParams = {
   city?: string;
+  /** Bundesland slug (registry) — pagini /rechtsanwaelte/region/<slug> */
+  region?: string;
   category_id?: string;
   subcategory_id?: string;
   sort?: "relevance" | "price_from" | "-price_from";
@@ -25,6 +27,7 @@ export function buildFilteredLawyersUrl(params: FilterParams) {
 
   const q: Record<string, any> = {
     city: params.city?.trim() || undefined,
+    region: params.region?.trim() || undefined,
     category_id: params.subcategory_id ? undefined : params.category_id,
     subcategory_id: params.subcategory_id,
     sort: params.sort || undefined,

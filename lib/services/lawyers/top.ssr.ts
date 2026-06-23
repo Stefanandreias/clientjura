@@ -1,6 +1,7 @@
 // lib/services/lawyers/top.ssr.ts
 import qs from "query-string";
 import { getApiBase, jsonFetch } from "./utilis";
+import type { PublicLawyerCard } from "./types";
 
 export type TopLawyerEntry = {
   lawyer_id: string;
@@ -22,7 +23,9 @@ export type TopLawyerEntry = {
 export type TopGlobalResponse = {
   platform_avg_rating: number; // ex: 3.2
   total_reviews: number; // ex: 4
-  results: TopLawyerEntry[];
+  // Backend-ul hidratează acum ID-urile ranked în carduri publice complete
+  // (aceeași formă ca /api/public/lawyers), păstrând ordinea de ranking.
+  results: PublicLawyerCard[];
 };
 
 export type TopGlobalParams = {
@@ -42,7 +45,7 @@ export function buildTopGlobalUrl(params: TopGlobalParams = {}) {
   const query = {
     limit: params.limit ?? 10,
     n_min: params.n_min ?? 3,
-    window_days: params.window_days ?? 30,
+    window_days: params.window_days ?? 90,
   };
 
   const queryString = qs.stringify(query, {
@@ -60,7 +63,7 @@ export async function getTopGlobalLawyersRSC(
 
   return jsonFetch<TopGlobalResponse>(url, {
     next: {
-      revalidate: 300, // 5 minute
+      revalidate: 180, // 3 minute (TTL standard carusel homepage)
       tags: ["top-lawyers-global"],
     },
   });
@@ -74,7 +77,7 @@ export function buildTopCityUrl(params: TopCityParams) {
     city: params.city,
     limit: params.limit ?? 10,
     n_min: params.n_min ?? 3,
-    window_days: params.window_days ?? 30,
+    window_days: params.window_days ?? 90,
   };
 
   const queryString = qs.stringify(query, {
@@ -87,12 +90,14 @@ export function buildTopCityUrl(params: TopCityParams) {
 
 export async function getTopCityLawyersRSC(
   params: TopCityParams
-): Promise<TopLawyerEntry[]> {
+): Promise<PublicLawyerCard[]> {
   const url = buildTopCityUrl(params);
 
-  return jsonFetch<TopLawyerEntry[]>(url, {
+  // Backend-ul hidratează ID-urile ranked în carduri publice complete (aceeași
+  // formă ca /api/public/lawyers), păstrând ordinea de ranking.
+  return jsonFetch<PublicLawyerCard[]>(url, {
     next: {
-      revalidate: 300, // 5 minute
+      revalidate: 180, // 3 minute (TTL standard carusel homepage)
       tags: ["top-lawyers-city"],
     },
   });

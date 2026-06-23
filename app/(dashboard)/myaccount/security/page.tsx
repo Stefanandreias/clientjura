@@ -107,20 +107,20 @@ function PasswordField({
 const OPTIONS: { key: PasswordTab; label: string; desc: string; icon: React.ReactNode }[] = [
   {
     key: "current",
-    label: "Parolă curentă",
-    desc: "Schimbați parola folosind parola actuală",
+    label: "Aktuelles Passwort",
+    desc: "Passwort mit dem aktuellen Passwort ändern",
     icon: <LockIcon />,
   },
   {
     key: "email",
-    label: "Prin email",
-    desc: "Primiți un link de resetare pe adresa dvs. de email",
+    label: "Per E-Mail",
+    desc: "Erhalten Sie einen Reset-Link an Ihre E-Mail-Adresse",
     icon: <MailIcon />,
   },
   {
     key: "sms",
-    label: "Prin SMS",
-    desc: "Primiți un cod OTP pe numărul de telefon înregistrat",
+    label: "Per SMS",
+    desc: "Erhalten Sie einen OTP-Code an Ihre registrierte Telefonnummer",
     icon: <PhoneIcon />,
   },
 ];
@@ -135,10 +135,10 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
   const [currentLoading, setCurrentLoading] = useState(false);
   const handleCurrentChange = (e: React.ChangeEvent<HTMLInputElement>) => setCurrentForm((p) => ({ ...p, [e.target.name]: e.target.value }));
   const handleCurrentSave = async () => {
-    if (currentForm.new_password !== currentForm.confirm_new_password) { toast.error("Parolele noi nu coincid."); return; }
+    if (currentForm.new_password !== currentForm.confirm_new_password) { toast.error("Die neuen Passwörter stimmen nicht überein."); return; }
     setCurrentLoading(true);
-    try { await api.changePassword(currentForm); toast.success("Parola a fost schimbată cu succes."); onClose(); }
-    catch (err: any) { toast.error(err?.message || "Eroare la schimbarea parolei."); }
+    try { await api.changePassword(currentForm); toast.success("Passwort wurde erfolgreich geändert."); onClose(); }
+    catch (err: any) { toast.error(err?.message || "Fehler beim Ändern des Passworts."); }
     finally { setCurrentLoading(false); }
   };
 
@@ -148,8 +148,8 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
   const handleEmailReset = async () => {
     if (!user?.email) return;
     setEmailLoading(true);
-    try { await api.forgotPassword(user.email); setEmailSent(true); }
-    catch (err: any) { toast.error(err?.message || "Eroare la trimiterea email-ului."); }
+    try { await api.forgotPassword(user.email, "email"); setEmailSent(true); }
+    catch (err: any) { toast.error(err?.message || "Fehler beim Senden der E-Mail."); }
     finally { setEmailLoading(false); }
   };
 
@@ -161,25 +161,25 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
   const [resendLoading, setResendLoading] = useState(false);
   const handleSmsChange = (e: React.ChangeEvent<HTMLInputElement>) => setSmsForm((p) => ({ ...p, [e.target.name]: e.target.value }));
   const handleSendOtp = async () => {
-    if (!user?.phone_number) { toast.error("Nu ai un număr de telefon asociat contului."); return; }
+    if (!user?.phone_number) { toast.error("Diesem Konto ist keine Telefonnummer zugeordnet."); return; }
     setSmsLoading(true);
-    try { await api.resendResetOtp(user.phone_number); setSmsStep("verify"); toast.success("Codul OTP a fost trimis."); }
-    catch (err: any) { toast.error(err?.message || "Eroare la trimiterea OTP."); }
+    try { await api.resendResetOtp(user.phone_number); setSmsStep("verify"); toast.success("Der OTP-Code wurde gesendet."); }
+    catch (err: any) { toast.error(err?.message || "Fehler beim Senden des OTP-Codes."); }
     finally { setSmsLoading(false); }
   };
   const handleResendOtp = async () => {
     if (!user?.phone_number) return;
     setResendLoading(true);
-    try { await api.resendResetOtp(user.phone_number); toast.success("Codul a fost retrimis."); }
-    catch (err: any) { toast.error(err?.message || "Eroare."); }
+    try { await api.resendResetOtp(user.phone_number); toast.success("Der Code wurde erneut gesendet."); }
+    catch (err: any) { toast.error(err?.message || "Fehler."); }
     finally { setResendLoading(false); }
   };
   const handleSmsReset = async () => {
-    if (smsForm.new_password !== smsForm.confirm_new_password) { toast.error("Parolele nu coincid."); return; }
+    if (smsForm.new_password !== smsForm.confirm_new_password) { toast.error("Die Passwörter stimmen nicht überein."); return; }
     if (!user?.phone_number) return;
     setSmsLoading(true);
-    try { await api.resetPassword({ otp: otpCode, identifier: user.phone_number, new_password: smsForm.new_password, confirm_new_password: smsForm.confirm_new_password }); toast.success("Parola a fost resetată cu succes."); onClose(); }
-    catch (err: any) { toast.error(err?.message || "Eroare la resetarea parolei."); }
+    try { await api.resetPassword({ otp: otpCode, identifier: user.phone_number, new_password: smsForm.new_password, confirm_new_password: smsForm.confirm_new_password }); toast.success("Das Passwort wurde erfolgreich zurückgesetzt."); onClose(); }
+    catch (err: any) { toast.error(err?.message || "Fehler beim Zurücksetzen des Passworts."); }
     finally { setSmsLoading(false); }
   };
 
@@ -209,12 +209,12 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
             )}
             <div>
               <h2 className="text-base font-semibold text-[#1a1a1a]">
-                {!activeTab && "Schimbați parola"}
-                {activeTab === "current" && "Schimbați parola"}
-                {activeTab === "email" && "Resetare prin email"}
-                {activeTab === "sms" && (smsStep === "request" ? "Resetare prin SMS" : "Introduceți codul OTP")}
+                {!activeTab && "Passwort ändern"}
+                {activeTab === "current" && "Passwort ändern"}
+                {activeTab === "email" && "Zurücksetzen per E-Mail"}
+                {activeTab === "sms" && (smsStep === "request" ? "Zurücksetzen per SMS" : "OTP-Code eingeben")}
               </h2>
-              {!activeTab && <p className="text-xs text-[#1a1a1a] mt-0.5">Alegeți o metodă de resetare</p>}
+              {!activeTab && <p className="text-xs text-[#1a1a1a] mt-0.5">Wählen Sie eine Methode zum Zurücksetzen</p>}
             </div>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-[#1a1a1a] transition-colors p-1 rounded-lg hover:bg-gray-100">
@@ -247,15 +247,15 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
           {/* Tab 1 — Parolă curentă */}
           {activeTab === "current" && (
             <div className="space-y-4 pt-1">
-              <PasswordField label="Parola curentă" name="current_password" value={currentForm.current_password} onChange={handleCurrentChange} />
-              <PasswordField label="Parola nouă" name="new_password" value={currentForm.new_password} onChange={handleCurrentChange} placeholder="Minim 8 caractere" />
-              <PasswordField label="Confirmați parola nouă" name="confirm_new_password" value={currentForm.confirm_new_password} onChange={handleCurrentChange} />
+              <PasswordField label="Aktuelles Passwort" name="current_password" value={currentForm.current_password} onChange={handleCurrentChange} />
+              <PasswordField label="Neues Passwort" name="new_password" value={currentForm.new_password} onChange={handleCurrentChange} placeholder="Mindestens 8 Zeichen" />
+              <PasswordField label="Neues Passwort bestätigen" name="confirm_new_password" value={currentForm.confirm_new_password} onChange={handleCurrentChange} />
               <div className="flex gap-3 pt-2">
                 <button onClick={goBack} className="flex-1 px-4 py-2.5 border border-gray-300 bg-white text-sm font-medium text-[#1a1a1a] rounded-lg hover:bg-gray-50 transition-colors">
-                  Înapoi
+                  Zurück
                 </button>
                 <button onClick={handleCurrentSave} disabled={currentLoading} className="flex-1 px-4 py-2.5 bg-[#008060] hover:bg-[#006e52] disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors">
-                  {currentLoading ? "Se salvează..." : "Salvează parola"}
+                  {currentLoading ? "Wird gespeichert..." : "Passwort speichern"}
                 </button>
               </div>
             </div>
@@ -268,19 +268,19 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
                 <div className="flex items-start gap-3 p-4 bg-blue-50 rounded-xl border border-blue-100">
                   <MailIcon />
                   <div>
-                    <p className="text-sm font-medium text-[#1a1a1a]">Link trimis la:</p>
+                    <p className="text-sm font-medium text-[#1a1a1a]">Link gesendet an:</p>
                     <p className="text-sm text-blue-700 font-semibold mt-0.5">{user?.email}</p>
                   </div>
                 </div>
                 <p className="text-xs text-[#1a1a1a]">
-                  Veți primi un email cu un link securizat pentru resetarea parolei. Link-ul este valabil 1 oră.
+                  Sie erhalten eine E-Mail mit einem sicheren Link zum Zurücksetzen Ihres Passworts. Der Link ist 1 Stunde lang gültig.
                 </p>
                 <div className="flex gap-3 pt-1">
                   <button onClick={goBack} className="flex-1 px-4 py-2.5 border border-gray-300 bg-white text-sm font-medium text-[#1a1a1a] rounded-lg hover:bg-gray-50 transition-colors">
-                    Înapoi
+                    Zurück
                   </button>
                   <button onClick={handleEmailReset} disabled={emailLoading} className="flex-1 px-4 py-2.5 bg-[#008060] hover:bg-[#006e52] disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors">
-                    {emailLoading ? "Se trimite..." : "Trimiteți link-ul"}
+                    {emailLoading ? "Wird gesendet..." : "Link senden"}
                   </button>
                 </div>
               </div>
@@ -288,11 +288,11 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
               <div className="flex flex-col items-center text-center py-6 space-y-3">
                 <CheckCircleIcon />
                 <div>
-                  <p className="text-sm font-semibold text-[#1a1a1a]">Email trimis cu succes!</p>
-                  <p className="text-xs text-[#1a1a1a] mt-1">Verificați inbox-ul la <span className="font-medium">{user?.email}</span>.<br />Nu uitați să verificați și folderul Spam.</p>
+                  <p className="text-sm font-semibold text-[#1a1a1a]">E-Mail erfolgreich gesendet!</p>
+                  <p className="text-xs text-[#1a1a1a] mt-1">Überprüfen Sie Ihren Posteingang unter <span className="font-medium">{user?.email}</span>.<br />Vergessen Sie nicht, auch Ihren Spam-Ordner zu überprüfen.</p>
                 </div>
                 <button onClick={onClose} className="mt-2 px-6 py-2.5 bg-[#008060] hover:bg-[#006e52] text-white text-sm font-medium rounded-lg transition-colors">
-                  Închide
+                  Schließen
                 </button>
               </div>
             )
@@ -304,19 +304,19 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
               <div className="flex items-start gap-3 p-4 bg-gray-50 rounded-xl border border-gray-200">
                 <PhoneIcon />
                 <div>
-                  <p className="text-sm font-medium text-[#1a1a1a]">Cod trimis la:</p>
+                  <p className="text-sm font-medium text-[#1a1a1a]">Code gesendet an:</p>
                   <p className="text-sm font-semibold text-[#1a1a1a] mt-0.5">{user?.phone_number || "—"}</p>
                 </div>
               </div>
               <p className="text-xs text-[#1a1a1a]">
-                Veți primi un SMS cu un cod de verificare. Codul este valabil 10 minute.
+                Sie erhalten eine SMS mit einem Bestätigungscode. Der Code ist 10 Minuten lang gültig.
               </p>
               <div className="flex gap-3 pt-1">
                 <button onClick={goBack} className="flex-1 px-4 py-2.5 border border-gray-300 bg-white text-sm font-medium text-[#1a1a1a] rounded-lg hover:bg-gray-50 transition-colors">
-                  Înapoi
+                  Zurück
                 </button>
                 <button onClick={handleSendOtp} disabled={smsLoading} className="flex-1 px-4 py-2.5 bg-[#008060] hover:bg-[#006e52] disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors">
-                  {smsLoading ? "Se trimite..." : "Trimiteți codul"}
+                  {smsLoading ? "Wird gesendet..." : "Code senden"}
                 </button>
               </div>
             </div>
@@ -326,7 +326,7 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
             <div className="space-y-4 pt-1">
               {/* OTP input */}
               <div>
-                <label className="block text-sm font-medium text-[#1a1a1a] mb-1.5">Cod OTP</label>
+                <label className="block text-sm font-medium text-[#1a1a1a] mb-1.5">OTP-Code</label>
                 <input
                   type="text"
                   value={otpCode}
@@ -341,17 +341,17 @@ function PasswordModal({ onClose }: { onClose: () => void }) {
                   className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 hover:underline mt-2 disabled:opacity-50"
                 >
                   <RefreshIcon />
-                  {resendLoading ? "Se retrimite..." : "Retrimite codul"}
+                  {resendLoading ? "Wird erneut gesendet..." : "Code erneut senden"}
                 </button>
               </div>
-              <PasswordField label="Parola nouă" name="new_password" value={smsForm.new_password} onChange={handleSmsChange} placeholder="Minim 8 caractere" />
-              <PasswordField label="Confirmați parola nouă" name="confirm_new_password" value={smsForm.confirm_new_password} onChange={handleSmsChange} />
+              <PasswordField label="Neues Passwort" name="new_password" value={smsForm.new_password} onChange={handleSmsChange} placeholder="Mindestens 8 Zeichen" />
+              <PasswordField label="Neues Passwort bestätigen" name="confirm_new_password" value={smsForm.confirm_new_password} onChange={handleSmsChange} />
               <div className="flex gap-3 pt-1">
                 <button onClick={() => setSmsStep("request")} className="flex-1 px-4 py-2.5 border border-gray-300 bg-white text-sm font-medium text-[#1a1a1a] rounded-lg hover:bg-gray-50 transition-colors">
-                  Înapoi
+                  Zurück
                 </button>
                 <button onClick={handleSmsReset} disabled={smsLoading} className="flex-1 px-4 py-2.5 bg-[#008060] hover:bg-[#006e52] disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors">
-                  {smsLoading ? "Se procesează..." : "Resetați parola"}
+                  {smsLoading ? "Wird verarbeitet..." : "Passwort zurücksetzen"}
                 </button>
               </div>
             </div>
@@ -369,10 +369,10 @@ function TwoFAVerifyModal({ verificationToken, onClose, onSuccess }: { verificat
   const [loading, setLoading] = useState(false);
 
   const handleVerify = async () => {
-    if (!otp || otp.length < 4) { toast.error("Introduceți codul OTP primit."); return; }
+    if (!otp || otp.length < 4) { toast.error("Bitte geben Sie den erhaltenen OTP-Code ein."); return; }
     setLoading(true);
-    try { await api.verifyOtp(verificationToken, otp); toast.success("Autentificarea în doi pași a fost activată."); onSuccess(); }
-    catch (err: any) { toast.error(err?.message || "Cod OTP invalid sau expirat."); }
+    try { await api.verifyOtp(verificationToken, otp); toast.success("Die Zwei-Faktor-Authentifizierung wurde aktiviert."); onSuccess(); }
+    catch (err: any) { toast.error(err?.message || "Ungültiger oder abgelaufener OTP-Code."); }
     finally { setLoading(false); }
   };
 
@@ -380,15 +380,15 @@ function TwoFAVerifyModal({ verificationToken, onClose, onSuccess }: { verificat
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 sm:px-4">
       <div className="bg-white w-full sm:max-w-sm sm:rounded-2xl rounded-t-2xl overflow-hidden">
         <div className="flex items-center justify-between px-6 pt-6 pb-4">
-          <h2 className="text-base font-semibold text-[#1a1a1a]">Verificați codul OTP</h2>
+          <h2 className="text-base font-semibold text-[#1a1a1a]">OTP-Code überprüfen</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-[#1a1a1a] p-1 rounded-lg hover:bg-gray-100 transition-colors">
             <XIcon />
           </button>
         </div>
         <div className="px-6 pb-6 space-y-4">
-          <p className="text-sm text-[#1a1a1a]">Introduceți codul primit prin SMS pentru a activa 2FA.</p>
+          <p className="text-sm text-[#1a1a1a]">Geben Sie den per SMS erhaltenen Code ein, um 2FA zu aktivieren.</p>
           <div>
-            <label className="block text-sm font-medium text-[#1a1a1a] mb-1.5">Cod OTP</label>
+            <label className="block text-sm font-medium text-[#1a1a1a] mb-1.5">OTP-Code</label>
             <input
               type="text"
               value={otp}
@@ -400,10 +400,10 @@ function TwoFAVerifyModal({ verificationToken, onClose, onSuccess }: { verificat
           </div>
           <div className="flex gap-3">
             <button onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-300 bg-white text-sm font-medium text-[#1a1a1a] rounded-lg hover:bg-gray-50 transition-colors">
-              Anulează
+              Abbrechen
             </button>
             <button onClick={handleVerify} disabled={loading} className="flex-1 px-4 py-2.5 bg-[#008060] hover:bg-[#006e52] disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors">
-              {loading ? "Se verifică..." : "Activați 2FA"}
+              {loading ? "Wird überprüft..." : "2FA aktivieren"}
             </button>
           </div>
         </div>
@@ -423,17 +423,17 @@ export default function SecurityPage() {
   const handle2FAToggle = useCallback(async () => {
     if (user?.is_2fa_enabled) {
       setTwoFaLoading(true);
-      try { await api.toggle2FA({ enable: false }); await refreshUser(); toast.success("Autentificarea în doi pași a fost dezactivată."); }
-      catch (err: any) { toast.error(err?.message || "Eroare la dezactivarea 2FA."); }
+      try { await api.toggle2FA({ enable: false }); await refreshUser(); toast.success("Die Zwei-Faktor-Authentifizierung wurde deaktiviert."); }
+      catch (err: any) { toast.error(err?.message || "Fehler beim Deaktivieren von 2FA."); }
       finally { setTwoFaLoading(false); }
     } else {
-      if (!user?.phone_number) { toast.error("Trebuie să ai un număr de telefon pentru a activa 2FA."); return; }
+      if (!user?.phone_number) { toast.error("Sie benötigen eine Telefonnummer, um 2FA zu aktivieren."); return; }
       setTwoFaLoading(true);
       try {
         const res: any = await api.toggle2FA({ enable: true, phone_number: user.phone_number });
         if (res?.verification_token) { setVerificationToken(res.verification_token); setTwoFAStep("verify"); }
       }
-      catch (err: any) { toast.error(err?.message || "Eroare la activarea 2FA."); }
+      catch (err: any) { toast.error(err?.message || "Fehler beim Aktivieren von 2FA."); }
       finally { setTwoFaLoading(false); }
     }
   }, [user, refreshUser]);
@@ -457,44 +457,44 @@ export default function SecurityPage() {
         <div className="mb-6">
           <Link href="/myaccount" className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-800 hover:underline">
             <ArrowLeftIcon />
-            Înapoi la contul meu
+            Zurück zu meinem Konto
           </Link>
         </div>
 
         {/* Header */}
         <div className="mb-2">
-          <h1 className="text-3xl font-bold text-[#1a1a1a] leading-tight">Setări de securitate</h1>
-          <p className="text-sm text-[#1a1a1a] mt-1">Gestionați parola și securitatea contului dvs.</p>
+          <h1 className="text-3xl font-bold text-[#1a1a1a] leading-tight">Sicherheitseinstellungen</h1>
+          <p className="text-sm text-[#1a1a1a] mt-1">Verwalten Sie Ihr Passwort und die Kontosicherheit.</p>
         </div>
 
         <hr className="border-gray-200 mb-0" />
 
         {/* Parolă */}
         <div className="py-5 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-0">
-          <span className="text-sm font-medium text-[#1a1a1a] sm:w-44 shrink-0">Parolă</span>
+          <span className="text-sm font-medium text-[#1a1a1a] sm:w-44 shrink-0">Passwort</span>
           <div className="flex-1">
             <span className="text-sm text-[#1a1a1a] tracking-widest">••••••••</span>
-            <p className="text-xs text-[#1a1a1a] mt-1">Folosiți o parolă puternică pe care nu o utilizați în altă parte.</p>
+            <p className="text-xs text-[#1a1a1a] mt-1">Verwenden Sie ein sicheres Passwort, das Sie nirgendwo anders verwenden.</p>
           </div>
           <button onClick={() => setShowPasswordModal(true)} className="text-sm text-blue-600 hover:text-blue-800 hover:underline sm:ml-4 shrink-0 self-start">
-            Schimbați
+            Ändern
           </button>
         </div>
 
         {/* 2FA */}
         <div className="py-5 border-b border-gray-200 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-0">
-          <span className="text-sm font-medium text-[#1a1a1a] sm:w-44 shrink-0 sm:pt-1">Autentificare în doi pași</span>
+          <span className="text-sm font-medium text-[#1a1a1a] sm:w-44 shrink-0 sm:pt-1">Zwei-Faktor-Authentifizierung</span>
           <div className="flex-1">
             <p className="text-xs text-[#1a1a1a] mt-1">
               {user?.is_2fa_enabled
-                ? `Activ — codurile OTP sunt trimise pe ${user.phone_number}`
-                : "Adaugă un nivel suplimentar de securitate folosind numărul tău de telefon."}
+                ? `Aktiv — OTP-Codes werden gesendet an ${user.phone_number}`
+                : "Fügen Sie mit Ihrer Telefonnummer eine zusätzliche Sicherheitsebene hinzu."}
             </p>
             {!user?.phone_number && !user?.is_2fa_enabled && (
               <p className="text-xs text-orange-500 mt-1">
-                ⚠ Trebuie să adaugi un număr de telefon din{" "}
-                <Link href="/myaccount/profile" className="underline">Detalii personale</Link>{" "}
-                pentru a activa 2FA.
+                ⚠ Sie müssen eine Telefonnummer unter{" "}
+                <Link href="/myaccount/profile" className="underline">Persönliche Daten</Link>{" "}
+                hinzufügen, um 2FA zu aktivieren.
               </p>
             )}
           </div>

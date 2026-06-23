@@ -1,11 +1,13 @@
-// app/(site)/avocati/components/FilterSidebar.tsx
+// app/(site)/rechtsanwaelte/components/FilterSidebar.tsx
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useTransition, useMemo, useState, useCallback } from "react";
 import type { PublicCategory } from "@/lib/services/lawyers/types";
+import { buildListUrl } from "@/lib/url/build-list-url";
+import { parseFilterSegmentsWithRegion } from "@/lib/url/parse-filters";
 
-// Interfețele aliniate cu ce returnează acum Backend-ul
+// Backend types
 interface Language {
   id: number;
   name: string;
@@ -27,15 +29,16 @@ interface ExperienceRange {
 }
 
 interface RatingStat {
-  stars: number; // 1..5
-  lawyer_count: number; // poate fi 0
+  stars: number;
+  lawyer_count: number;
 }
 
 interface FilterStats {
   languages: Language[];
   categories: CategoryStats[];
   experience: ExperienceRange[];
-  ratings?: RatingStat[]; // nou
+  ratings?: RatingStat[];
+  cities?: string[];
 }
 
 interface FilterSidebarProps {
@@ -43,7 +46,6 @@ interface FilterSidebarProps {
   categories?: PublicCategory[];
 }
 
-// Experiența rămâne constantă pentru UI, dar count-ul vine din backend
 const AVAILABLE_EXPERIENCE = [
   { range: "1-3", label: "1–3 Jahre" },
   { range: "3-5", label: "3–5 Jahre" },
@@ -51,7 +53,6 @@ const AVAILABLE_EXPERIENCE = [
   { range: "10+", label: "Mehr als 10 Jahre" },
 ] as const;
 
-// UI pentru recenzii (1..5)
 const AVAILABLE_REVIEWS = [
   { stars: 5, label: "5 Sterne" },
   { stars: 4, label: "4 Sterne" },
@@ -64,132 +65,161 @@ const CATEGORIES_VISIBLE_LIMIT = 6;
 
 export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
-
-  // STATE pentru expandarea categoriilor
   const [isCategoriesExpanded, setIsCategoriesExpanded] = useState(false);
 
-  // --- 1. HANDLERS PENTRU TOGGLE (URL Updates) - MEMOIZED ---
+  // ✅ Build a minimal taxonomy + cities for parsing the current URL state
+  const taxonomyForParse = useMemo(
+    () => ({
+      categories: categories.map((c) => ({
+        id: c.id,
+        title: c.title,
+        slug: c.slug,
+        subcategories: c.subcategories,
+      })),
+      updated_at: null,
+      popular: [],
+    }),
+    [categories]
+  );
+
+  const cities = filterStats?.cities ?? [];
+
+  // ✅ Parse current path to extract city + active category from URL
+  const currentState = useMemo(() => {
+    if (!pathname)
+      return { regionSlug: undefined, city: undefined, categorySlug: undefined, subcategorySlug: undefined };
+
+    // Strip "/rechtsanwaelte/" prefix and split into segments
+    const segments = pathname
+      .replace(/^\/rechtsanwaelte\/?/, "")
+      .split("/")
+      .filter(Boolean);
+
+    const parsed = parseFilterSegmentsWithRegion(segments, taxonomyForParse, cities);
+
+    return {
+      regionSlug: parsed.regionSlug,
+      city: parsed.city,
+      categorySlug: parsed.categorySlug,
+      subcategorySlug: parsed.subcategorySlug,
+    };
+  }, [pathname, taxonomyForParse, cities]);
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // 🔄 PRIMARY FILTER: Category — changes the PATH
+  // ─────────────────────────────────────────────────────────────────────────
+  const handleCategoryToggle = useCallback(
+    (slug: string) => {
+      // Toggle: if same category clicked → remove it from path
+      const newCategorySlug = currentState.categorySlug === slug ? undefined : slug;
+
+      // Build URL preserving city/region scope + secondary query filters
+      const url = buildListUrl({
+        city: currentState.regionSlug ? undefined : currentState.city,
+        regionSlug: currentState.regionSlug,
+        categorySlug: newCategorySlug,
+        // Preserve secondary filters from current query string
+        rating: searchParams.getAll("rating"),
+        languages: searchParams.getAll("languages").length > 0
+          ? searchParams.getAll("languages")
+          : searchParams.get("languages")?.split(",").filter(Boolean),
+        experience: searchParams.get("experience") || undefined,
+        sort: (searchParams.get("sort") as any) || undefined,
+      });
+
+      startTransition(() => {
+        router.push(url, { scroll: false });
+      });
+    },
+    [currentState.regionSlug, currentState.city, currentState.categorySlug, searchParams, router]
+  );
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // 🔍 SECONDARY FILTERS: Languages, Experience, Rating — change QUERY only
+  // (preserve current pathname!)
+  // ─────────────────────────────────────────────────────────────────────────
+
+  const updateQuery = useCallback(
+    (updater: (params: URLSearchParams) => void) => {
+      const params = new URLSearchParams(searchParams.toString());
+      updater(params);
+      params.delete("page"); // reset pagination on filter change
+
+      const qs = params.toString();
+      const url = qs ? `${pathname}?${qs}` : pathname;
+
+      startTransition(() => {
+        router.push(url, { scroll: false });
+      });
+    },
+    [searchParams, pathname, router]
+  );
 
   const handleLanguageToggle = useCallback(
     (languageName: string) => {
-      const params = new URLSearchParams(searchParams.toString());
-      const currentLanguages = params.getAll("languages");
-
-      if (currentLanguages.includes(languageName)) {
+      updateQuery((params) => {
+        const current = params.getAll("languages");
         params.delete("languages");
-        currentLanguages
-          .filter((l) => l !== languageName)
-          .forEach((l) => params.append("languages", l));
-      } else {
-        params.append("languages", languageName);
-      }
-
-      params.delete("page");
-
-      startTransition(() => {
-        router.push(`?${params.toString()}`, { scroll: false });
+        if (current.includes(languageName)) {
+          current.filter((l) => l !== languageName).forEach((l) => params.append("languages", l));
+        } else {
+          [...current, languageName].forEach((l) => params.append("languages", l));
+        }
       });
     },
-    [searchParams, router]
-  );
-
-  const handleCategoryToggle = useCallback(
-    (slug: string) => {
-      const params = new URLSearchParams(searchParams.toString());
-
-      const currentCategory = params.get("category");
-
-      params.delete("category");
-      params.delete("category_id");
-      params.delete("subcategory");
-      params.delete("subcategory_id");
-
-      if (currentCategory !== slug) {
-        params.set("category", slug);
-      }
-
-      params.delete("page");
-      startTransition(() => {
-        router.push(`?${params.toString()}`, { scroll: false });
-      });
-    },
-    [searchParams, router]
+    [updateQuery]
   );
 
   const handleExperienceToggle = useCallback(
     (range: string) => {
-      const params = new URLSearchParams(searchParams.toString());
-      const currentExp = params.get("experience");
-
-      if (currentExp === range) {
-        params.delete("experience");
-      } else {
-        params.set("experience", range);
-      }
-
-      params.delete("page");
-      startTransition(() => {
-        router.push(`?${params.toString()}`, { scroll: false });
+      updateQuery((params) => {
+        const current = params.get("experience");
+        if (current === range) params.delete("experience");
+        else params.set("experience", range);
       });
     },
-    [searchParams, router]
+    [updateQuery]
   );
 
-  // ⭐ Rating (multi-select) în URL: ?rating=4&rating=5 (sau single)
   const handleRatingToggle = useCallback(
     (stars: number) => {
-      const params = new URLSearchParams(searchParams.toString());
-      const currentRatings = params.getAll("rating"); // string[]
-      const str = String(stars);
-
-      if (currentRatings.includes(str)) {
+      updateQuery((params) => {
+        const current = params.getAll("rating");
+        const str = String(stars);
         params.delete("rating");
-        currentRatings
-          .filter((r) => r !== str)
-          .forEach((r) => params.append("rating", r));
-      } else {
-        params.append("rating", str);
-      }
-
-      params.delete("page");
-      startTransition(() => {
-        router.push(`?${params.toString()}`, { scroll: false });
+        if (current.includes(str)) {
+          current.filter((r) => r !== str).forEach((r) => params.append("rating", r));
+        } else {
+          [...current, str].forEach((r) => params.append("rating", r));
+        }
       });
     },
-    [searchParams, router]
+    [updateQuery]
   );
 
-  // --- 2. CALCUL COUNT-URI - MEMOIZED ---
+  // ─────────────────────────────────────────────────────────────────────────
+  // Counts & visibility
+  // ─────────────────────────────────────────────────────────────────────────
 
   const availableLanguages = useMemo(() => filterStats?.languages || [], [filterStats?.languages]);
 
   const getCategoryCount = useCallback(
-    (slug: string) => {
-      const stat = filterStats?.categories?.find((c) => c.slug === slug);
-      return stat?.lawyer_count || 0;
-    },
+    (slug: string) => filterStats?.categories?.find((c) => c.slug === slug)?.lawyer_count || 0,
     [filterStats?.categories]
   );
 
   const getExperienceCount = useCallback(
-    (range: string) => {
-      const stat = filterStats?.experience?.find((e) => e.range === range);
-      return stat?.lawyer_count || 0;
-    },
+    (range: string) => filterStats?.experience?.find((e) => e.range === range)?.lawyer_count || 0,
     [filterStats?.experience]
   );
 
   const getRatingCount = useCallback(
-    (stars: number) => {
-      const stat = filterStats?.ratings?.find((r) => r.stars === stars);
-      return stat?.lawyer_count ?? 0;
-    },
+    (stars: number) => filterStats?.ratings?.find((r) => r.stars === stars)?.lawyer_count ?? 0,
     [filterStats?.ratings]
   );
-
-  // --- 3. VIZIBILITATE - MEMOIZED ---
 
   const visibleCategories = useMemo(
     () => categories.filter((cat) => cat.slug && typeof cat.slug === "string"),
@@ -197,7 +227,10 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
   );
 
   const displayedCategories = useMemo(
-    () => (isCategoriesExpanded ? visibleCategories : visibleCategories.slice(0, CATEGORIES_VISIBLE_LIMIT)),
+    () =>
+      isCategoriesExpanded
+        ? visibleCategories
+        : visibleCategories.slice(0, CATEGORIES_VISIBLE_LIMIT),
     [isCategoriesExpanded, visibleCategories]
   );
 
@@ -209,6 +242,10 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
     setIsCategoriesExpanded((prev) => !prev);
   }, []);
 
+  // ─────────────────────────────────────────────────────────────────────────
+  // RENDER
+  // ─────────────────────────────────────────────────────────────────────────
+
   return (
     <aside className="hidden sticky top-4 lg:flex lg:flex-[1_0_auto] lg:w-[23%] lg:self-start">
       <div className="bg-white rounded-lg border border-border-light w-full sticky top-22">
@@ -216,20 +253,20 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
           <h3 className="font-semibold text-lg">Filter</h3>
         </div>
 
-        {/* Loading Overlay */}
         <div
           className={`transition-opacity duration-200 ${
             isPending ? "opacity-50 pointer-events-none" : "opacity-100"
           }`}
         >
-          {/* --- LANGUAGES (Dinamic din API) --- */}
+          {/* Languages */}
           {availableLanguages.length > 0 && (
             <div className="p-3 border-b border-border-light">
-              <label className="block text-sm font-semibold text-text-primary mb-3">Gesprochene Sprachen</label>
+              <label className="block text-sm font-semibold text-text-primary mb-3">
+                Gesprochene Sprachen
+              </label>
               <div className="space-y-3 max-h-60 overflow-y-auto custom-scrollbar">
                 {availableLanguages.map((lang) => {
                   const isSelected = searchParams.getAll("languages").includes(lang.name);
-
                   return (
                     <FilterCheckbox
                       key={lang.id}
@@ -245,13 +282,16 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
             </div>
           )}
 
-          {/* --- CATEGORIES (CU EXPAND/COLLAPSE BOOKING STYLE) --- */}
+          {/* Categories — PRIMARY FILTER (path-based) */}
           {visibleCategories.length > 0 && (
             <div className="p-3 border-b border-border-light">
-              <label className="block text-sm font-semibold text-text-primary mb-3">Kategorien</label>
+              <label className="block text-sm font-semibold text-text-primary mb-3">
+                Kategorien
+              </label>
               <div className="space-y-3">
                 {displayedCategories.map((cat) => {
-                  const isSelected = searchParams.get("category") === cat.slug;
+                  // ✅ Now reads from path, not query
+                  const isSelected = currentState.categorySlug === cat.slug;
                   const count = getCategoryCount(cat.slug as string);
 
                   return (
@@ -276,7 +316,11 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
                   aria-controls="categories-list"
                   className="flex items-center gap-1.5 text-focus hover:text-[#0057b8] text-sm mt-3"
                 >
-                  <span>{isCategoriesExpanded ? `Weniger anzeigen` : `Alle anzeigen (${visibleCategories.length})`}</span>
+                  <span>
+                    {isCategoriesExpanded
+                      ? "Weniger anzeigen"
+                      : `Alle anzeigen (${visibleCategories.length})`}
+                  </span>
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     viewBox="0 0 24 24"
@@ -285,7 +329,9 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
                     strokeWidth="2.5"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    className={`w-4 h-4 transition-transform duration-200 ${isCategoriesExpanded ? "rotate-180" : ""}`}
+                    className={`w-4 h-4 transition-transform duration-200 ${
+                      isCategoriesExpanded ? "rotate-180" : ""
+                    }`}
                     aria-hidden="true"
                   >
                     <polyline points="6 9 12 15 18 9" />
@@ -295,10 +341,14 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
             </div>
           )}
 
-          {/* --- REVIEWS (conectat la URL + stats din backend; NU se dezactivează la 0) --- */}
+          {/* Reviews */}
           <div className="p-3 border-b border-border-light">
-            <label className="block text-sm font-semibold text-text-primary mb-1">Bewertungen</label>
-            <p className="text-[12px] text-gray-600 mb-3">Nach durchschnittlicher Bewertungsnote filtern.</p>
+            <label className="block text-sm font-semibold text-text-primary mb-1">
+              Bewertungen
+            </label>
+            <p className="text-[12px] text-gray-600 mb-3">
+              Nach durchschnittlicher Bewertungsnote filtern.
+            </p>
 
             <div className="space-y-3">
               {AVAILABLE_REVIEWS.map((r) => {
@@ -310,7 +360,7 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
                     key={r.stars}
                     id={`rating-${r.stars}`}
                     label={r.label}
-                    count={count} // 0 e OK și rămâne clickable
+                    count={count}
                     checked={isSelected}
                     onChange={() => handleRatingToggle(r.stars)}
                   />
@@ -319,7 +369,7 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
             </div>
           </div>
 
-          {/* --- EXPERIENCE --- */}
+          {/* Experience */}
           <div className="p-3">
             <label className="block text-sm font-semibold text-text-primary mb-3">Erfahrung</label>
             <div className="space-y-3">
@@ -346,7 +396,6 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
   );
 }
 
-// Componenta UI pentru Checkbox - OPTIMIZATĂ
 function FilterCheckbox({
   id,
   label,
@@ -356,7 +405,7 @@ function FilterCheckbox({
 }: {
   id: string;
   label: string;
-  count?: number; // optional ca să putem afișa secțiuni fără count
+  count?: number;
   checked: boolean;
   onChange: () => void;
 }) {
@@ -395,7 +444,9 @@ function FilterCheckbox({
           />
         </svg>
       </span>
-      <span className="text-[13px] text-text-primary group-hover:text-gray-900 flex-1 truncate">{label}</span>
+      <span className="text-[13px] text-text-primary group-hover:text-gray-900 flex-1 truncate">
+        {label}
+      </span>
 
       {typeof count === "number" && (
         <span className="text-[11px] text-gray-500" aria-label={`${count} Ergebnisse`}>

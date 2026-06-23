@@ -1,16 +1,23 @@
-// app/(site)/avocati/components/MobileFilterBar.tsx
+// app/(site)/rechtsanwaelte/components/MobileFilterBar.tsx
 "use client";
 
 import { useState } from "react";
 import { SortMobileModal } from "./SortMobileModal";
 import { FilterMobileModal } from "./FilterMobileModal";
+import type { PublicCategory } from "@/lib/services/lawyers/types";
 
 interface MobileFilterBarProps {
-  filterStats?: any;      // același shape ca în FilterMobileModal
+  filterStats?: any;
   totalCount?: number;
+  /** ✅ Pass through to FilterMobileModal so it can handle categories via path */
+  taxonomyCategories?: PublicCategory[];
 }
 
-export function MobileFilterBar({ filterStats, totalCount }: MobileFilterBarProps) {
+export function MobileFilterBar({
+  filterStats,
+  totalCount,
+  taxonomyCategories = [],
+}: MobileFilterBarProps) {
   const [isSortOpen, setIsSortOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
@@ -23,11 +30,9 @@ export function MobileFilterBar({ filterStats, totalCount }: MobileFilterBarProp
             className="flex-1 flex py-1.5 items-center justify-center gap-2 hover:bg-gray-50 active:bg-gray-100 transition-colors"
             type="button"
             onClick={() => setIsSortOpen(true)}
+            aria-label="Sortieren"
           >
-            {/* ... iconul tău de sortare ... */}
-            <span className="text-sm font-medium text-text-primary">
-              Sortieren
-            </span>
+            <span className="text-sm font-medium text-text-primary">Sortieren</span>
           </button>
 
           {/* Filter Button */}
@@ -35,25 +40,21 @@ export function MobileFilterBar({ filterStats, totalCount }: MobileFilterBarProp
             className="flex-1 flex py-1.5 items-center justify-center gap-2 hover:bg-gray-50 active:bg-gray-100 transition-colors"
             type="button"
             onClick={() => setIsFilterOpen(true)}
+            aria-label="Filter öffnen"
           >
-            {/* ... iconul tău de filtre ... */}
-            <span className="text-sm font-medium text-text-primary">
-              Filter
-            </span>
+            <span className="text-sm font-medium text-text-primary">Filter</span>
           </button>
         </div>
       </div>
 
-      <SortMobileModal
-        isOpen={isSortOpen}
-        onClose={() => setIsSortOpen(false)}
-      />
+      <SortMobileModal isOpen={isSortOpen} onClose={() => setIsSortOpen(false)} />
 
       <FilterMobileModal
         isOpen={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}
         filterStats={filterStats}
         totalCount={totalCount}
+        taxonomyCategories={taxonomyCategories}
       />
     </>
   );

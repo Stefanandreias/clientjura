@@ -14,18 +14,22 @@ interface Step1Props {
   setServiceType: (t: 'physical' | 'online') => void;
   bookingNotes: string;
   setBookingNotes: (notes: string) => void;
-  price: number;
+  /** Prețul propriu al consultației online (stabil, independent de tipul selectat) */
+  videoPrice: number;
+  /** Dezactivează opțiunea Online-Video (avocatul nu poate primi plăți) */
+  videoDisabled?: boolean;
   onNext: () => void;
 }
 
-export default function Step1Details({ 
-  user, 
-  serviceType, 
-  setServiceType, 
-  bookingNotes, 
-  setBookingNotes, 
-  price, 
-  onNext 
+export default function Step1Details({
+  user,
+  serviceType,
+  setServiceType,
+  bookingNotes,
+  setBookingNotes,
+  videoPrice,
+  videoDisabled = false,
+  onNext
 }: Step1Props) {
   
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -91,17 +95,18 @@ export default function Step1Details({
                 >
                     {/* Online Option Desktop */}
                     <div className="relative mr-3">
-                        <RadioGroupItem value="online" id="online-desktop" className="peer sr-only" />
-                        <Label 
-                            htmlFor="online-desktop" 
-                            className="flex items-start h-full p-3.5 border border-gray-200 rounded-lg cursor-pointer bg-white 
-                            transition-all duration-200
-                            peer-data-[state=checked]:border-[#00e060] 
-                            peer-data-[state=checked]:bg-gray-50/50"
+                        <RadioGroupItem value="online" id="online-desktop" disabled={videoDisabled} className="peer sr-only" />
+                        <Label
+                            htmlFor="online-desktop"
+                            aria-disabled={videoDisabled}
+                            className={`flex items-start h-full p-3.5 border border-gray-200 rounded-lg bg-white
+                            transition-all duration-200 ${videoDisabled
+                              ? 'opacity-50 cursor-not-allowed pointer-events-none'
+                              : 'cursor-pointer peer-data-[state=checked]:border-[#00e060] peer-data-[state=checked]:bg-gray-50/50'}`}
                         >
                             <div className="mt-0.5 mr-3 shrink-0">
-                                <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${serviceType === 'online' ? 'border-[#00e060]' : 'border-gray-300'}`}>
-                                    {serviceType === 'online' && <div className="w-2 h-2 rounded-full bg-[#00e060]" />}
+                                <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${serviceType === 'online' && !videoDisabled ? 'border-[#00e060]' : 'border-gray-300'}`}>
+                                    {serviceType === 'online' && !videoDisabled && <div className="w-2 h-2 rounded-full bg-[#00e060]" />}
                                 </div>
                             </div>
                             <div className="flex-1">
@@ -110,9 +115,13 @@ export default function Step1Details({
                                         <Video className="w-4 h-4" />
                                         <span className="font-semibold text-sm text-text-primary">Online-Video</span>
                                     </div>
-                                    <span className="font-bold text-sm text-text-primary">{price} EUR</span>
+                                    {!videoDisabled && <span className="font-bold text-sm text-text-primary">{videoPrice} EUR</span>}
                                 </div>
-                                <p className="text-xs text-placeholder leading-tight">Sitzung per sicherem Videoanruf.</p>
+                                {videoDisabled ? (
+                                    <p className="text-xs text-placeholder leading-tight">Für diesen Anwalt nicht verfügbar</p>
+                                ) : (
+                                    <p className="text-xs text-placeholder leading-tight">Sitzung per sicherem Videoanruf.</p>
+                                )}
                             </div>
                         </Label>
                     </div>
@@ -191,22 +200,31 @@ export default function Step1Details({
                     >
                         {/* Mobile Option: Online */}
                         <div className="relative">
-                            <RadioGroupItem value="online" id="online-mobile" className="peer sr-only" />
-                            <Label 
-                                htmlFor="online-mobile" 
-                                className="flex items-center p-4 border rounded-lg cursor-pointer bg-white transition-all
-                                peer-data-[state=checked]:border-[#00e060] peer-data-[state=checked]:bg-[#fafffc]"
+                            <RadioGroupItem value="online" id="online-mobile" disabled={videoDisabled} className="peer sr-only" />
+                            <Label
+                                htmlFor="online-mobile"
+                                aria-disabled={videoDisabled}
+                                className={`flex items-center p-4 border rounded-lg bg-white transition-all ${videoDisabled
+                                  ? 'opacity-50 cursor-not-allowed pointer-events-none'
+                                  : 'cursor-pointer peer-data-[state=checked]:border-[#00e060] peer-data-[state=checked]:bg-[#fafffc]'}`}
                             >
-                                <div className={`w-4 h-4 rounded-full border mr-3 flex items-center justify-center shrink-0 ${serviceType === 'online' ? 'border-[#00e060]' : 'border-gray-300'}`}>
-                                    {serviceType === 'online' && <div className="w-2 h-2 rounded-full bg-[#00e060]" />}
+                                <div className={`w-4 h-4 rounded-full border mr-3 flex items-center justify-center shrink-0 ${serviceType === 'online' && !videoDisabled ? 'border-[#00e060]' : 'border-gray-300'}`}>
+                                    {serviceType === 'online' && !videoDisabled && <div className="w-2 h-2 rounded-full bg-[#00e060]" />}
                                 </div>
                                 <div className="flex-1">
                                     <div className="flex justify-between items-center">
                                         <span className="text-sm font-semibold text-text-primary flex items-center gap-2">
                                             <Video className="w-4 h-4" /> Online-Video
                                         </span>
-                                        <span className="text-sm font-bold text-text-primary">{price} EUR</span>
+                                        {videoDisabled ? (
+                                            <span className="text-xs text-placeholder">Nicht verfügbar</span>
+                                        ) : (
+                                            <span className="text-sm font-bold text-text-primary">{videoPrice} EUR</span>
+                                        )}
                                     </div>
+                                    {videoDisabled && (
+                                        <p className="text-xs text-placeholder mt-0.5">Für diesen Anwalt nicht verfügbar</p>
+                                    )}
                                 </div>
                             </Label>
                         </div>

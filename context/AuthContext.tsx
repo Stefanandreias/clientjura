@@ -8,10 +8,9 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { api, type UserProfile } from "@/lib/api/api";
 import { TokenStorage } from "@/lib/cookies/token-storage";
-import { isAccessTokenExpired } from "@/lib/api/auth-interceptor";
 import { SessionExpiryDialog } from "@/components/auth/SessionExpiryDialog";
 
 /* -------------------- Types -------------------- */
@@ -80,56 +79,36 @@ function extractErrorMessage(err: unknown): string {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
 
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Bootstrap o singură dată per încărcare de pagină. Refresh cookie-ul este
+  // HttpOnly, deci starea de sesiune nu poate fi ghicită din document.cookie:
+  // cerem profilul, iar api.ts face automat refresh + retry la 401.
   useEffect(() => {
     let alive = true;
 
     // Special routes where we don't check profile at mount
+    const path = window.location.pathname;
     const isVerifyRoute =
-      pathname === "/verify" ||
-      pathname?.startsWith("/verify/") ||
-      pathname?.startsWith("/email/verify/");
+      path === "/verify" ||
+      path.startsWith("/verify/") ||
+      path.startsWith("/email/verify/");
 
     if (isVerifyRoute) {
       setIsLoading(false);
       return;
     }
 
-    // Check if we have any sign of a session
-    const hasAnyToken =
-      TokenStorage.hasAccessToken() || TokenStorage.hasRefreshToken();
-
-    // Anonymous visitor - don't make request to backend
-    if (!hasAnyToken) {
-      if (alive) {
-        setUser(null);
-        setIsLoading(false);
-      }
+    // Vizitator anonim: fără access token și fără hint de sesiune nu există nimic
+    // de verificat — randăm anonim, fără a apela /profile sau /token/refresh.
+    if (!TokenStorage.hasAccessToken() && !TokenStorage.hasSessionHint()) {
+      setUser(null);
+      setIsLoading(false);
       return;
     }
 
-    // SAFE: Only check expiration if we DON'T have refresh token
-    // If we have refresh token, let api.ts handle the refresh
-    const hasRefreshToken = TokenStorage.hasRefreshToken();
-    if (!hasRefreshToken && TokenStorage.hasAccessToken() && isAccessTokenExpired()) {
-      console.warn('[Auth] Access token expired and no refresh token, clearing session');
-      TokenStorage.clearAll();
-      if (alive) {
-        setUser(null);
-        setIsLoading(false);
-      }
-      // Redirect to home page instead of /login
-      if (pathname !== '/') {
-        router.push('/');
-      }
-      return;
-    }
-
-    // We have tokens - try to get profile (api.ts will handle refresh if needed)
     (async () => {
       try {
         const response = await api.getUserProfile();
@@ -140,17 +119,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         setUser(null);
 
-        // If we got 401, it means:
-        // - access token is invalid
-        // - refresh flow failed
-        // => session is dead - clear tokens and redirect to home
+        // 401 chiar și după refresh-on-401 => sesiune inexistentă/moartă.
+        // Curățăm doar token-urile frontend-ului; fără redirect (evităm bucle).
         if (err?.status === 401) {
           TokenStorage.clearAll();
-
-          // Redirect to home page
-          if (pathname !== '/') {
-            router.push('/');
-          }
         }
       } finally {
         if (alive) setIsLoading(false);
@@ -160,7 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [pathname, router]);
+  }, []);
 
   const refreshUser = useCallback(async () => {
     try {
@@ -189,9 +161,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (res?.access_token) {
           TokenStorage.setAccessToken(res.access_token);
-        } else {
-          // Backend didn't send access_token, force refresh to get it
-          console.log('[Auth] No access_token in login response, triggering refresh...');
         }
 
         if (res?.user) {
@@ -199,10 +168,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } else {
           await refreshUser();
         }
-        
+
         // If we still don't have access token after setting user, force refresh
         if (!TokenStorage.getAccessToken()) {
-          console.log('[Auth] Still no access_token, calling refreshUser...');
           await refreshUser();
         }
 
@@ -271,9 +239,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (res?.access_token) {
           TokenStorage.setAccessToken(res.access_token);
-        } else {
-          // Backend didn't send access_token
-          console.log('[Auth] Google login: No access_token in response');
         }
 
         if (res?.user) {
@@ -281,10 +246,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } else {
           await refreshUser();
         }
-        
+
         // If we still don't have access token, force refresh
         if (!TokenStorage.getAccessToken()) {
-          console.log('[Auth] Google login: Forcing refresh to get access_token...');
           await refreshUser();
         }
 
@@ -304,7 +268,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Session extension handler
   // Session extension handler
   const handleExtendSession = useCallback(async () => {
-    console.log('[Auth] Extending session - calling token refresh...');
     try {
       // ✅ Apelează DIRECT endpoint-ul de refresh
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'}/api/user/token/refresh`, {
@@ -321,16 +284,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       
       const data = await response.json();
-      console.log('[Auth] Refresh response:', data);
-      
+
       if (data.access_token) {
         TokenStorage.setAccessToken(data.access_token);
-        console.log('[Auth] New token saved, expires in 5 min');
       }
-      
+
       // Refresh user data
       await refreshUser();
-      console.log('[Auth] Session extended successfully');
     } catch (error) {
       console.error('[Auth] Failed to extend session:', error);
       throw error;

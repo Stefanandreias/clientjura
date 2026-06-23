@@ -72,8 +72,38 @@ export async function getPublicLawyersRSC(
 
   return jsonFetch<Paginated<PublicLawyerCard>>(url, {
     next: {
-      revalidate: 300,            // 5 minute
-      tags: ["public-lawyers"], 
+      revalidate: 180,            // 3 minute (TTL standard carusel homepage)
+      tags: ["public-lawyers"],
+    },
+  });
+}
+
+/**
+ * Răspunsul endpoint-ului de carusel „Neue Rechtsanwälte auf Juravia”.
+ * `mode` spune frontend-ului ce titlu/subtitlu să afișeze.
+ */
+export type NewLawyersMode = "new_lawyers" | "discovery";
+
+export type NewLawyersResponse = {
+  mode: NewLawyersMode;
+  results: PublicLawyerCard[];
+};
+
+/**
+ * SSR/RSC – carusel homepage cu avocați recent înregistrați.
+ * GET /api/public/lawyers/new/
+ *
+ * NU folosește filtre/paginare. Rotația zilnică e deterministă pe backend
+ * (seed = data Europe/Vienna), deci `revalidate` scurt e suficient.
+ */
+export async function getNewLawyersRSC(): Promise<NewLawyersResponse> {
+  const base = getApiBase();
+  const url = `${base}${PUB_PREFIX}/lawyers/new/`;
+
+  return jsonFetch<NewLawyersResponse>(url, {
+    next: {
+      revalidate: 180, // 3 minute (TTL standard carusel homepage)
+      tags: ["public-lawyers-new"],
     },
   });
 }

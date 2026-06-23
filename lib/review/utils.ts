@@ -46,6 +46,9 @@ export async function jsonFetch<T>(
 // ─── authJsonFetch ────────────────────────────────────────────────────────────
 // Exclusiv CSR – TokenStorage citește document.cookie.
 // Pe server (RSC), TokenStorage.getAccessToken() returnează null → eroare clară.
+// NOTĂ: nu mai e folosit intern — apelurile autentificate din review.ts merg
+// prin authedRequest (lib/api/api.ts), care face și refresh-on-401.
+// Rămâne exportat pentru compatibilitate.
 
 export async function authJsonFetch<T>(
   input: string,

@@ -28,8 +28,10 @@ export default async function BookingPage({ params, searchParams }: PageProps) {
   const { date, time, offering_id, duration_minutes, price_per_30min } = urlParams;
 
   if (!date || !time || !offering_id || !duration_minutes || !price_per_30min) {
-    // Missing required parameters - redirect back to lawyer profile
-    redirect(`/rechtsanwaelte/${lawyerId}`);
+    // Missing required parameters - redirect back to the public lawyers listing.
+    // (lawyerId is a UUID; the profile route /anwalt/[slug] is slug-only, so we
+    // fall back to the listing rather than building an invalid profile URL.)
+    redirect('/rechtsanwaelte');
   }
 
   // 3. Validate UUID format for lawyerId

@@ -5,6 +5,8 @@
 
 import { getApiBase } from '@/lib/services/lawyers/utilis';
 import { TokenStorage } from '@/lib/cookies/token-storage';
+import { authedRequest } from '@/lib/api/api';
+import { getViennaOffsetISO } from './vienna-time';
 
 // ============================================================================
 // TYPES
@@ -23,6 +25,7 @@ export interface AppointmentResponse {
   appointment: Appointment;
   requires_payment: boolean;
   client_secret?: string; // Present if requires_payment is true
+  stripe_account_id?: string; // Connected account (Stripe Connect Direct Charge) — present with client_secret
   payment_deadline?: string; // ISO datetime
   transaction_id?: string; // UUID
   message: string;
@@ -51,6 +54,7 @@ export enum AppointmentStatus {
   CONFIRMED = 'confirmed',
   CANCELLED = 'cancelled',
   COMPLETED = 'completed',
+  RESCHEDULED = 'rescheduled',
 }
 
 export enum FundsStatus {
@@ -205,13 +209,6 @@ export async function getClientAppointments(
   filters?: AppointmentFilters
 ): Promise<ClientAppointmentListResponse> {
   try {
-    const apiBase = getApiBase();
-    const token = TokenStorage.getAccessToken();
-
-    if (!token) {
-      throw new Error('Not authenticated');
-    }
-
     // Build query string
     const params = new URLSearchParams();
     if (filters?.status) params.append('status', filters.status);
@@ -219,21 +216,11 @@ export async function getClientAppointments(
     if (filters?.date_to) params.append('date_to', filters.date_to);
 
     const queryString = params.toString();
-    const url = `${apiBase}/api/lawyer/appointment/client/${queryString ? `?${queryString}` : ''}`;
 
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to fetch appointments: ${response.status}`);
-    }
-
-    return await response.json();
+    // authedRequest: Bearer + refresh-on-401 + retry o singură dată (lib/api/api.ts)
+    return await authedRequest<ClientAppointmentListResponse>(
+      `/api/lawyer/appointment/client/${queryString ? `?${queryString}` : ''}`
+    );
   } catch (error) {
     console.error('[services/appointment] Get client appointments failed:', error);
     throw error;
@@ -251,26 +238,9 @@ export async function getAppointmentDetail(
   appointmentId: string
 ): Promise<AppointmentDetail> {
   try {
-    const apiBase = getApiBase();
-    const token = TokenStorage.getAccessToken();
-
-    if (!token) {
-      throw new Error('Not authenticated');
-    }
-
-    const response = await fetch(`${apiBase}/api/lawyer/appointment/${appointmentId}/`, {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to fetch appointment: ${response.status}`);
-    }
-
-    return await response.json();
+    return await authedRequest<AppointmentDetail>(
+      `/api/lawyer/appointment/${appointmentId}/`
+    );
   } catch (error) {
     console.error('[services/appointment] Get appointment detail failed:', error);
     throw error;
@@ -385,35 +355,12 @@ export async function cancelAppointment(
   data: CancelAppointmentRequest
 ): Promise<CancelAppointmentResponse> {
   try {
-    const apiBase = getApiBase();
-    const token = TokenStorage.getAccessToken();
-
-    if (!token) {
-      throw new Error('Not authenticated');
-    }
-
-    const response = await fetch(`${apiBase}/api/lawyer/appointment/${appointmentId}/cancel/`, {
-      method: 'PUT',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(data),
-    });
-
-    if (!response.ok) {
-      let errorMessage = `Failed to cancel appointment (${response.status})`;
-      try {
-        const body = await response.json();
-        if (body.error) errorMessage = body.error;
-        else if (body.detail) errorMessage = body.detail;
-      } catch (e) {
-        // Ignore parse error
-      }
-      throw new Error(errorMessage);
-    }
-
-    return await response.json();
+    // authedRequest extrage mesajul din body.detail/body.error (același
+    // contract DRF) și expune err.status + err.body pentru UI.
+    return await authedRequest<CancelAppointmentResponse>(
+      `/api/lawyer/appointment/${appointmentId}/cancel/`,
+      { method: 'PUT', body: data }
+    );
   } catch (error) {
     console.error('[services/appointment] Cancel appointment failed:', error);
     throw error;
@@ -447,35 +394,10 @@ export async function rescheduleAppointment(
   data: RescheduleAppointmentRequest
 ): Promise<RescheduleAppointmentResponse> {
   try {
-    const apiBase = getApiBase();
-    const token = TokenStorage.getAccessToken();
-
-    if (!token) {
-      throw new Error('Not authenticated');
-    }
-
-    const response = await fetch(`${apiBase}/api/lawyer/appointment/${appointmentId}/reschedule/`, {
-      method: 'PUT',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(data),
-    });
-
-    if (!response.ok) {
-      let errorMessage = `Failed to reschedule appointment (${response.status})`;
-      try {
-        const body = await response.json();
-        if (body.error) errorMessage = body.error;
-        else if (body.detail) errorMessage = body.detail;
-      } catch (e) {
-        // Ignore parse error
-      }
-      throw new Error(errorMessage);
-    }
-
-    return await response.json();
+    return await authedRequest<RescheduleAppointmentResponse>(
+      `/api/lawyer/appointment/${appointmentId}/reschedule/`,
+      { method: 'PUT', body: data }
+    );
   } catch (error) {
     console.error('[services/appointment] Reschedule appointment failed:', error);
     throw error;
@@ -525,26 +447,9 @@ export async function getRefundStatus(
   appointmentId: string
 ): Promise<RefundStatusResponse> {
   try {
-    const apiBase = getApiBase();
-    const token = TokenStorage.getAccessToken();
-
-    if (!token) {
-      throw new Error('Not authenticated');
-    }
-
-    const response = await fetch(`${apiBase}/api/lawyer/appointment/${appointmentId}/refund-status/`, {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to fetch refund status: ${response.status}`);
-    }
-
-    return await response.json();
+    return await authedRequest<RefundStatusResponse>(
+      `/api/lawyer/appointment/${appointmentId}/refund-status/`
+    );
   } catch (error) {
     console.error('[services/appointment] Get refund status failed:', error);
     throw error;
@@ -573,25 +478,16 @@ export function generateIdempotencyKey(
 }
 
 /**
- * Formats date and time to ISO datetime string WITHOUT timezone
- * Converts: "2025-12-08" + "16:00" → "2025-12-08T16:00:00"
- * 
+ * Formats date and time to ISO datetime string with the real Europe/Vienna
+ * offset for that moment (computed via Intl — see vienna-time.ts).
+ * Converts: "2025-12-08" + "16:00" → "2025-12-08T16:00:00+01:00"
+ *
  * @param date Date string (YYYY-MM-DD)
  * @param time Time string (HH:MM)
  * @returns ISO datetime string
  */
 export function formatStartDateTime(date: string, time: string): string {
-  const dt = new Date(`${date}T${time}:00`);
-  const viennaOffset = getViennaOffset(dt);
-  return `${date}T${time}:00${viennaOffset}`;
-}
-
-function getViennaOffset(dt: Date): string {
-  // Vienna: UTC+2 vara (CEST), UTC+1 iarna (CET)
-  // Ora de vara 2026: 29 Mar - 25 Oct
-  const summerStart = new Date(dt.getFullYear(), 2, 29); // 29 Martie
-  const summerEnd = new Date(dt.getFullYear(), 9, 25);   // 25 Octombrie
-  return dt >= summerStart && dt < summerEnd ? '+02:00' : '+01:00';
+  return `${date}T${time}:00${getViennaOffsetISO(date, time)}`;
 }
 
 /**
@@ -652,178 +548,6 @@ export function validateTimeInterval(time: string): boolean {
   return true;
 }
 
-// ==========================================
-// FILE MANAGEMENT
-// ==========================================
-
-export interface AppointmentFile {
-  id: string;
-  file_name: string;
-  file_size: number;
-  file_size_mb: number;
-  file_type: string;
-  file_url: string;
-  description: string;
-  uploaded_at: string;
-  uploaded_by_name: string;
-  is_image: boolean;
-  is_pdf: boolean;
-}
-
-export interface UploadFileResponse {
-  success: boolean;
-  file: AppointmentFile;
-  message: string;
-}
-
-export interface GetFilesResponse {
-  success: boolean;
-  files: AppointmentFile[];
-  count: number;
-}
-
-export interface DeleteFileResponse {
-  success: boolean;
-  message: string;
-}
-
-/**
- * Upload a file to an appointment
- */
-export async function uploadAppointmentFile(
-  appointmentId: string,
-  file: File,
-  description?: string
-): Promise<UploadFileResponse> {
-  const apiBase = getApiBase(); // ← ADAUGĂ
-  const token = TokenStorage.getAccessToken(); // ← SCHIMBAT
-  
-  if (!token) {
-    throw new Error('Authentication required');
-  }
-
-  const formData = new FormData();
-  formData.append('file', file);
-  
-  if (description) {
-    formData.append('description', description);
-  }
-
-  const response = await fetch(
-    `${apiBase}/api/lawyer/appointment/${appointmentId}/files/upload/`, // ← SCHIMBAT
-    {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-      },
-      body: formData,
-    }
-  );
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || 'Failed to upload file');
-  }
-
-  return await response.json();
-}
-
-/**
- * Get all files for an appointment
- */
-export async function getAppointmentFiles(
-  appointmentId: string
-): Promise<AppointmentFile[]> {
-  const apiBase = getApiBase(); // ← ADAUGĂ
-  const token = TokenStorage.getAccessToken(); // ← SCHIMBAT
-  
-  if (!token) {
-    throw new Error('Authentication required');
-  }
-
-  const response = await fetch(
-    `${apiBase}/api/lawyer/appointment/${appointmentId}/files/`, // ← SCHIMBAT
-    {
-      headers: {
-        'Authorization': `Bearer ${token}`,
-      },
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error('Failed to fetch files');
-  }
-
-  const data: GetFilesResponse = await response.json();
-  return data.files || [];
-}
-
-/**
- * Delete a file from an appointment
- * Only the user who uploaded the file can delete it
- */
-export async function deleteAppointmentFile(
-  appointmentId: string,
-  fileId: string
-): Promise<DeleteFileResponse> {
-  const apiBase = getApiBase(); // ← ADAUGĂ
-  const token = TokenStorage.getAccessToken(); // ← SCHIMBAT
-  
-  if (!token) {
-    throw new Error('Authentication required');
-  }
-
-  const response = await fetch(
-    `${apiBase}/api/lawyer/appointment/${appointmentId}/files/${fileId}/delete/`, // ← SCHIMBAT
-    {
-      method: 'DELETE',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-      },
-    }
-  );
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || 'Failed to delete file');
-  }
-
-  return await response.json();
-}
-
-/**
- * Validate file before upload
- */
-export function validateFile(file: File): { valid: boolean; error?: string } {
-  const MAX_SIZE = 2 * 1024 * 1024; // 2MB
-  const ALLOWED_TYPES = [
-    'application/pdf',
-    'image/jpeg',
-    'image/jpg',
-    'image/png',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.ms-excel',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'application/zip',
-    'application/x-zip-compressed',
-    'application/x-rar-compressed',
-    'application/x-rar',
-  ];
-
-  if (file.size > MAX_SIZE) {
-    return {
-      valid: false,
-      error: 'Fișierul depășește limita de 2MB',
-    };
-  }
-
-  if (!ALLOWED_TYPES.includes(file.type)) {
-    return {
-      valid: false,
-      error: 'Tip de fișier neacceptat. Permise: PDF, JPG, PNG, DOC, DOCX, XLS, XLSX, ZIP, RAR',
-    };
-  }
-
-  return { valid: true };
-}
+// NOTE: Funcționalitatea de fișiere atașate programărilor (upload/list/delete)
+// a fost eliminată din acest frontend. Endpoint-urile backend rămân active
+// pentru dashboard-ul separat al avocaților.

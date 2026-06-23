@@ -28,7 +28,7 @@ export function ShareModal({ lawyer, children }: ShareModalProps) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const shareUrl = `https://juravia.at/rechtsanwaelte/${lawyer.slug}/`;
+  const shareUrl = `https://juravia.at/anwalt/${lawyer.slug}`;
   const shareText = `${lawyer.business_name} - Anwalt${lawyer.address ? ` in ${lawyer.address}` : ""}`;
 
   const handleCopyLink = async () => {

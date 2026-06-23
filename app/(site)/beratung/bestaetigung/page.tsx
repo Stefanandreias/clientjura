@@ -12,6 +12,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { formatPlainDate } from '@/lib/services/lawyers/vienna-time';
 
 export default function ConfirmationPage() {
   const searchParams = useSearchParams();
@@ -47,7 +48,8 @@ export default function ConfirmationPage() {
   const isOnline = type === 'online';
 
   // Formatare dată stil enterprise (ex: 12 OCT 2024)
-  const formattedDate = date ? new Date(date).toLocaleDateString('de-AT', {
+  // formatPlainDate: "YYYY-MM-DD" fără deplasare de zi pe alte fusuri orare
+  const formattedDate = date ? formatPlainDate(date, 'de-AT', {
     day: '2-digit',
     month: 'short',
     year: 'numeric'

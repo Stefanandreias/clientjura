@@ -1,17 +1,20 @@
-// app/(site)/rechtsanwaelte/[slug]/page.tsx
+// app/(site)/anwalt/[slug]/page.tsx
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { Inter } from "next/font/google";
-import ProfilHeader from "../components/profile/ProfilHeader";
-import { AboutSection } from "../components/profile/AboutSection";
-import ServicesFeesSection from "../components/profile/ServicesFeesSection";
-import { ReviewsSection } from "../components/profile/ReviewSection";
+
+// ✅ Imports updated: components stay in /rechtsanwaelte/components/
+import ProfilHeader from "../../rechtsanwaelte/components/profile/ProfilHeader";
+import { AboutSection } from "../../rechtsanwaelte/components/profile/AboutSection";
+import ServicesFeesSection from "../../rechtsanwaelte/components/profile/ServicesFeesSection";
+import { ReviewsSection } from "../../rechtsanwaelte/components/profile/ReviewSection";
+import CertificatesSection from "../../rechtsanwaelte/components/profile/CertificatesSection";
+import BookingWidget from "../../rechtsanwaelte/components/profile/BookingWidget";
+import MobileBookingSheetWrapper from "../../rechtsanwaelte/components/profile/MobileBookingSheetWrapper";
+import { ViewTracker } from "../../rechtsanwaelte/components/ViewTracker";
+
 import { getPublicLawyerProfileBySlugRSC } from "@/lib/services/lawyers/lawyers.ssr";
 import type { PublicLawyerProfile } from "@/lib/services/lawyers/types";
-import CertificatesSection from "../components/profile/CertificatesSection";
-import BookingWidget from "../components/profile/BookingWidget";
-import MobileBookingSheetWrapper from "../components/profile/MobileBookingSheetWrapper";
-import { ViewTracker } from "../components/ViewTracker";
 import PublicProfileTracker from "@/components/global/PublicProfileTracker";
 import { getPublicReviews } from "@/lib/review";
 import type { ReviewPublicItem } from "@/lib/review";
@@ -20,6 +23,11 @@ const inter = Inter({
   subsets: ["latin"],
   display: "swap",
 });
+
+// ✅ Centralized constants — single source of truth
+const SITE_URL = "https://juravia.at";
+const BRAND = "Juravia";
+const PROFILE_PATH = "/anwalt"; // 🔄 Changed from /rechtsanwaelte
 
 type PageProps = {
   params: Promise<{
@@ -52,131 +60,120 @@ function parseAllTags(lawyer: PublicLawyerProfile): string[] {
 }
 
 // ============================================
-// HELPER: Generate SEO Title (50-60 chars)
+// HELPER: Strip "Anwalt"/"Rechtsanwalt" prefix from business_name
+// Prevents duplication in titles like "Anwalt Anwalt Robert Stoica"
+// ============================================
+function cleanBusinessName(name: string): string {
+  if (!name) return "";
+  // Match: "Anwalt ", "Anwältin ", "Rechtsanwalt ", "Rechtsanwältin ", "RA " (case-insensitive)
+  const prefixRegex = /^(rechtsanw[äa]lt(in)?|anw[äa]lt(in)?|ra)\s+/i;
+  return name.replace(prefixRegex, "").trim();
+}
+
+// ============================================
+// HELPER: Generate SEO Title (~50-60 chars)
+// Format: "Anwalt {Name} in {City} • {Specialization} | Juravia"
 // ============================================
 function generateSeoTitle(lawyer: PublicLawyerProfile, city: string | null): string {
+  const cleanName = cleanBusinessName(lawyer.business_name);
   const mainCategory = lawyer.categories[0]?.title || null;
-  const name = lawyer.business_name;
 
-  if (mainCategory && city) {
-    const title = `${name} - Anwalt ${mainCategory} ${city}`;
-    if (title.length <= 55) return `${title} | Enact`;
-    return `Anwalt ${mainCategory} ${city} - ${name}`.slice(0, 55) + " | Enact";
+  // Build progressively, drop pieces if title gets too long
+  // Google truncates ~60 chars in SERPs
+  const SOFT_LIMIT = 60;
+
+  // Tier 1: Full format (ideal)
+  // "Anwalt Robert Stoica in Wien • Arbeitsrecht | Juravia"
+  if (cleanName && city && mainCategory) {
+    const full = `Anwalt ${cleanName} in ${city} • ${mainCategory} | ${BRAND}`;
+    if (full.length <= SOFT_LIMIT) return full;
+
+    // Tier 2: Drop brand if too long
+    const noBrand = `Anwalt ${cleanName} in ${city} • ${mainCategory}`;
+    if (noBrand.length <= SOFT_LIMIT) return noBrand;
+
+    // Tier 3: Drop specialization
+    return `Anwalt ${cleanName} in ${city} | ${BRAND}`;
   }
 
-  if (city) {
-    return `${name} - Anwalt in ${city} | Enact`;
+  // Tier 4: City but no category
+  if (cleanName && city) {
+    return `Anwalt ${cleanName} in ${city} | ${BRAND}`;
   }
 
-  if (mainCategory) {
-    return `${name} - Anwalt ${mainCategory} | Enact`;
+  // Tier 5: Category but no city
+  if (cleanName && mainCategory) {
+    return `Anwalt ${cleanName} • ${mainCategory} | ${BRAND}`;
   }
 
-  return `${name} - Anwalt | Enact`;
+  // Tier 6: Name only (fallback)
+  return `Anwalt ${cleanName} | ${BRAND}`;
 }
 
 // ============================================
 // HELPER: Generate SEO Description (150-160 chars)
+// ✅ Predictable template — does NOT use lawyer.bio (user content varies wildly)
 // ============================================
 function generateSeoDescription(lawyer: PublicLawyerProfile, city: string | null): string {
-  const name = lawyer.business_name;
-  const categories = lawyer.categories.slice(0, 2).map((c) => c.title.toLowerCase());
-  const tags = parseAllTags(lawyer).slice(0, 3);
-  const years = lawyer.years_of_experience;
+  const cleanName = cleanBusinessName(lawyer.business_name);
+  const categories = lawyer.categories.slice(0, 3).map((c) => c.title);
   const isVerified = lawyer.kyc_status === "verified" || lawyer.legal_verified;
   const hasOnline = lawyer.has_services;
 
-  if (lawyer.bio && lawyer.bio.length > 50) {
-    const shortBio = lawyer.bio.slice(0, 100).trim();
-    const cta = isVerified ? " ✓ Verifiziert. Buchen Sie eine Beratung!" : " Beratung buchen!";
-    return shortBio + (lawyer.bio.length > 100 ? "..." : "") + cta;
+  // Opening: clear CTA + lawyer name + location
+  let desc = city
+    ? `Termin bei Anwalt ${cleanName} in ${city} buchen.`
+    : `Termin bei Anwalt ${cleanName} buchen.`;
+
+  // Specializations
+  if (categories.length > 0) {
+    desc += ` Spezialisiert auf ${categories.join(", ")}.`;
   }
 
-  let desc = `Anwalt ${name}`;
-
-  if (categories.length > 0 || tags.length > 0) {
-    const specializations = [...categories, ...tags].slice(0, 4).join(", ");
-    desc += ` - spezialisiert auf ${specializations}`;
-  }
-
-  if (city) {
-    desc += ` in ${city}`;
-  }
-
-  if (years) {
-    desc += `. ${years} Jahre Erfahrung`;
-  }
-
+  // Trust signals at end
   const signals: string[] = [];
   if (isVerified) signals.push("Verifiziert");
   if (hasOnline) signals.push("Online-Beratung");
 
   if (signals.length > 0) {
-    desc += `. ✓ ${signals.join(" ✓ ")}`;
+    desc += ` ✓ ${signals.join(" ✓ ")}`;
   }
 
-  desc += ". Jetzt buchen!";
-
+  // Smart truncation at sentence boundary (160 char hard limit)
   if (desc.length > 160) {
-    desc = desc.slice(0, 157) + "...";
+    const truncated = desc.slice(0, 157);
+    const lastSentence = truncated.lastIndexOf(".");
+    desc = lastSentence > 100 ? truncated.slice(0, lastSentence + 1) : truncated + "...";
   }
 
   return desc;
 }
 
 // ============================================
-// HELPER: Generate Romanian Keywords
-// ============================================
-function generateSeoKeywords(lawyer: PublicLawyerProfile, city: string | null): string[] {
-  const allTags = parseAllTags(lawyer);
-
-  const keywords = [
-    "anwalt",
-    city ? `anwalt ${city.toLowerCase()}` : null,
-    lawyer.business_name,
-    lawyer.business_name.toLowerCase(),
-    ...lawyer.categories.map((c) => c.title.toLowerCase()),
-    ...lawyer.categories.map((c) => `anwalt ${c.title.toLowerCase()}`),
-    ...lawyer.categories.map((c) =>
-      city ? `anwalt ${c.title.toLowerCase()} ${city.toLowerCase()}` : null
-    ),
-    ...allTags.map((t) => t.toLowerCase()),
-    ...allTags.map((t) => `anwalt ${t.toLowerCase()}`),
-    "rechtsberatung",
-    "juristische dienstleistungen",
-    "online anwalt",
-    "anwalt termin",
-    city ? `anwaltskanzlei ${city.toLowerCase()}` : null,
-    lawyer.bar_association?.toLowerCase(),
-  ].filter(Boolean) as string[];
-
-  return [...new Set(keywords)];
-}
-
-// ============================================
-// HELPER: Generate JSON-LD Schema
+// HELPER: Generate JSON-LD Schema (LegalService)
 // ============================================
 function generateLawyerJsonLd(lawyer: PublicLawyerProfile, slug: string) {
   const city = extractCityFromAddress(lawyer.address);
   const categories = lawyer.categories.map((c) => c.title).join(", ");
   const allTags = parseAllTags(lawyer);
+  const profileUrl = `${SITE_URL}${PROFILE_PATH}/${slug}`;
 
   return {
     "@context": "https://schema.org",
     "@type": "LegalService",
-    "@id": `https://juravia.at/rechtsanwaelte/${slug}`,
+    "@id": profileUrl,
     name: lawyer.business_name,
     description:
       lawyer.bio || `${lawyer.business_name} - Anwalt spezialisiert auf ${categories}`,
     image: lawyer.avatar_url,
-    url: `https://juravia.at/rechtsanwaelte/${slug}`,
+    url: profileUrl,
     telephone: lawyer.whatsapp || undefined,
     address: lawyer.address
       ? {
           "@type": "PostalAddress",
           streetAddress: lawyer.address,
           addressLocality: city,
-          addressCountry: "RO",
+          addressCountry: "AT", // ✅ Fixed: was "RO"
         }
       : undefined,
     priceRange: lawyer.price_from ? `ab ${lawyer.price_from} EUR` : undefined,
@@ -236,7 +233,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const SLUG_REGEX = /^[a-z0-9-]+$/;
   if (!SLUG_REGEX.test(slug)) {
     return {
-      title: "Anwalt nicht gefunden | juravia.at",
+      title: `Anwalt nicht gefunden | ${BRAND}`,
     };
   }
 
@@ -246,20 +243,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
     const title = generateSeoTitle(lawyer, city);
     const description = generateSeoDescription(lawyer, city);
-    const keywords = generateSeoKeywords(lawyer, city);
-    const ogImage = lawyer.avatar_url || "https://juravia.at/og-default.jpg";
+    const ogImage = lawyer.avatar_url || `${SITE_URL}/og-default.jpg`;
+    const profileUrl = `${SITE_URL}${PROFILE_PATH}/${slug}`;
 
     return {
+      metadataBase: new URL(SITE_URL),
       title,
       description,
-      keywords,
       authors: [{ name: lawyer.business_name }],
       openGraph: {
         type: "profile",
         title,
         description,
-        url: `https://juravia.at/rechtsanwaelte/${slug}`,
-        siteName: "Juravia",
+        url: profileUrl,
+        siteName: BRAND,
         locale: "de_AT",
         images: [
           {
@@ -277,7 +274,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         images: [ogImage],
       },
       alternates: {
-        canonical: `https://juravia.at/rechtsanwaelte/${slug}`,
+        canonical: profileUrl,
       },
       robots: {
         index: true,
@@ -293,7 +290,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   } catch {
     return {
-      title: "Anwalt nicht gefunden | Enact",
+      title: `Anwalt nicht gefunden | ${BRAND}`,
       robots: { index: false },
     };
   }
@@ -314,10 +311,10 @@ export default async function LawyerProfilePage({ params }: PageProps) {
   let reviews: ReviewPublicItem[] = [];
 
   try {
-    // Fetch paralel: profil + recenzii în același timp
+    // Fetch parallel: profile + reviews simultaneously
     [lawyer, reviews] = await Promise.all([
       getPublicLawyerProfileBySlugRSC(slug),
-      getPublicReviews({ lawyer_slug: slug }).catch(() => []), // recenziile nu blochează pagina
+      getPublicReviews({ lawyer_slug: slug }).catch(() => []),
     ]);
   } catch (error) {
     console.error(`[LawyerProfilePage] Failed to fetch lawyer: ${slug}`, error);
@@ -371,7 +368,6 @@ export default async function LawyerProfilePage({ params }: PageProps) {
               <CertificatesSection certificates={lawyer.certificates} />
             </div>
 
-            {/* ReviewsSection primește date reale server-side + lawyer_id pentru form */}
             <div className="space-y-4 pb-40">
               <h2 className="text-xl font-bold text-text-primary">Bewertungen</h2>
               <ReviewsSection
@@ -385,8 +381,16 @@ export default async function LawyerProfilePage({ params }: PageProps) {
             <BookingWidget lawyerId={lawyer.lawyer_id} />
 
             <div className="mt-6 flex justify-center">
-              <button className="flex items-center gap-2 text-xs text-gray-400 hover:text-gray-600 hover:underline transition-colors">
-                <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+              <button
+                type="button"
+                className="flex items-center gap-2 text-xs text-gray-400 hover:text-gray-600 hover:underline transition-colors"
+              >
+                <svg
+                  className="w-3 h-3"
+                  fill="currentColor"
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                >
                   <path
                     fillRule="evenodd"
                     d="M3 6a3 3 0 013-3h10a1 1 0 01.8 1.6L14.25 8l2.55 3.4A1 1 0 0116 13H6a1 1 0 00-1 1v3a1 1 0 11-2 0V6z"

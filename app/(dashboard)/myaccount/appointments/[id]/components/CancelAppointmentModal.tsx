@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { AlertTriangle, XCircle, CheckCircle, Loader2, AlertCircle } from 'lucide-react';
 import { cancelAppointment, generateIdempotencyKey } from '@/lib/services/lawyers/appointment';
 import type { AppointmentDetail } from '@/lib/services/lawyers/appointment';
+import { formatViennaDateTime } from '@/lib/services/lawyers/vienna-time';
 
 interface CancelAppointmentModalProps {
   appointment: AppointmentDetail;
@@ -47,15 +48,15 @@ export default function CancelAppointmentModal({
       // Call cancel API
       const response = await cancelAppointment(appointment.id, requestData);
 
-      // Show success message based on refund status
-      let message = 'Programarea a fost anulată cu succes.';
-      
+      // Erfolgsmeldung je nach Erstattungsstatus
+      let message = 'Der Termin wurde erfolgreich storniert.';
+
       if (response.refund_status === 'eligible') {
-        message = 'Programarea a fost anulată. Rambursarea va fi procesată în 1-2 zile lucrătoare.';
+        message = 'Der Termin wurde storniert. Die Erstattung wird in 1–2 Werktagen bearbeitet.';
       } else if (response.refund_status === 'not_eligible') {
-        message = 'Programarea a fost anulată. Din păcate, anularea a fost făcută prea târziu pentru rambursare.';
+        message = 'Der Termin wurde storniert. Leider erfolgte die Stornierung zu spät für eine Erstattung.';
       } else if (response.refund_status === 'not_applicable') {
-        message = 'Programarea a fost anulată cu succes.';
+        message = 'Der Termin wurde erfolgreich storniert.';
       }
 
       setSuccessMessage(message);
@@ -68,7 +69,7 @@ export default function CancelAppointmentModal({
 
     } catch (err: any) {
       console.error('[CancelAppointmentModal] Error:', err);
-      setError(err.message || 'A apărut o eroare la anularea programării');
+      setError(err.message || 'Bei der Stornierung des Termins ist ein Fehler aufgetreten.');
     } finally {
       setIsSubmitting(false);
     }
@@ -88,7 +89,7 @@ export default function CancelAppointmentModal({
     if (appointment.is_physical_appointment) {
       return {
         type: 'free',
-        message: 'Aceasta este o programare gratuită. Poți anula oricând fără consecințe financiare.',
+        message: 'Dies ist ein kostenloser Termin. Sie können jederzeit ohne finanzielle Folgen stornieren.',
         icon: CheckCircle,
         color: 'text-teal-700 bg-teal-50 border-teal-200',
       };
@@ -97,7 +98,7 @@ export default function CancelAppointmentModal({
     if (isNearDeadline()) {
       return {
         type: 'warning',
-        message: 'ATENȚIE: Ești aproape de termenul limită de anulare. Este posibil să NU primești rambursare dacă anulezi acum!',
+        message: 'ACHTUNG: Sie sind nahe an der Stornierungsfrist. Bei einer Stornierung jetzt erhalten Sie möglicherweise KEINE Erstattung!',
         icon: AlertTriangle,
         color: 'text-red-700 bg-red-50 border-red-200',
       };
@@ -105,7 +106,7 @@ export default function CancelAppointmentModal({
 
     return {
       type: 'eligible',
-      message: 'Vei primi o rambursare completă. Banii vor fi returnați în 1-2 zile lucrătoare.',
+      message: 'Sie erhalten eine vollständige Erstattung. Der Betrag wird in 1–2 Werktagen zurückerstattet.',
       icon: CheckCircle,
       color: 'text-green-700 bg-green-50 border-green-200',
     };
@@ -123,7 +124,7 @@ export default function CancelAppointmentModal({
             <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mb-4">
               <CheckCircle className="w-8 h-8 text-green-600" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 mb-2">Anulare reușită</h3>
+            <h3 className="text-lg font-bold text-gray-900 mb-2">Stornierung erfolgreich</h3>
             <p className="text-sm text-gray-600">{successMessage}</p>
           </div>
         </DialogContent>
@@ -137,10 +138,10 @@ export default function CancelAppointmentModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             <XCircle className="w-6 h-6 text-red-600" />
-            Anulare Programare
+            Termin stornieren
           </DialogTitle>
           <DialogDescription>
-            Ești sigur că vrei să anulezi această programare?
+            Sind Sie sicher, dass Sie diesen Termin stornieren möchten?
           </DialogDescription>
         </DialogHeader>
 
@@ -153,13 +154,7 @@ export default function CancelAppointmentModal({
                 <p className="text-sm font-medium">{refundInfo.message}</p>
                 {appointment.modification_deadline && (
                   <p className="text-xs mt-1 opacity-80">
-                    Termen limită: {new Date(appointment.modification_deadline).toLocaleString('ro-RO', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    Frist: {formatViennaDateTime(appointment.modification_deadline, 'de-AT')}
                   </p>
                 )}
               </div>
@@ -169,18 +164,18 @@ export default function CancelAppointmentModal({
           {/* Cancellation Reason */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Motiv anulare (opțional)
+              Grund der Stornierung (optional)
             </label>
             <Textarea
               value={cancellationReason}
               onChange={(e) => setCancellationReason(e.target.value)}
-              placeholder="Ex: Program schimbat, urgență personală..."
+              placeholder="z. B. Termin geändert, persönlicher Notfall …"
               className="min-h-25"
               maxLength={500}
               disabled={isSubmitting}
             />
             <p className="text-xs text-gray-500 mt-1">
-              {cancellationReason.length}/500 caractere
+              {cancellationReason.length}/500 Zeichen
             </p>
           </div>
 
@@ -201,7 +196,7 @@ export default function CancelAppointmentModal({
             onClick={onClose}
             disabled={isSubmitting}
           >
-            Înapoi
+            Zurück
           </Button>
           <Button
             variant="destructive"
@@ -212,12 +207,12 @@ export default function CancelAppointmentModal({
             {isSubmitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Se anulează...
+                Wird storniert …
               </>
             ) : (
               <>
                 <XCircle className="w-4 h-4" />
-                Confirmă anularea
+                Stornierung bestätigen
               </>
             )}
           </Button>

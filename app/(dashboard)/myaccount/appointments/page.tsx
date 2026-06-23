@@ -11,6 +11,7 @@ import {
   XCircle, AlertCircle, Timer, RefreshCw, AlertOctagon, FileCheck, LucideIcon
 } from 'lucide-react';
 import { getClientAppointments } from '@/lib/services/lawyers/appointment';
+import { formatViennaDate, formatViennaTime } from '@/lib/services/lawyers/vienna-time';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap' });
 
@@ -26,31 +27,31 @@ interface Appointment {
 }
 
 // --- HELPER FUNCTIONS ---
+// Anzeige nach Wiener Zeit (Geschäftszeit), unabhängig von der Zeitzone des Besuchers
 const getDateParts = (datetime: string) => {
-  const d = new Date(datetime);
   return {
-    dayName: d.toLocaleDateString('ro-RO', { weekday: 'short' }).toUpperCase().replace('.', ''),
-    dayNum: d.getDate(),
-    monthName: d.toLocaleDateString('ro-RO', { month: 'short' }).toUpperCase().replace('.', ''),
+    dayName: formatViennaDate(datetime, 'de-AT', { weekday: 'short' }).toUpperCase().replace('.', ''),
+    dayNum: Number(formatViennaDate(datetime, 'de-AT', { day: 'numeric' })),
+    monthName: formatViennaDate(datetime, 'de-AT', { month: 'short' }).toUpperCase().replace('.', ''),
   };
 };
 
 const getTimeInterval = (start: string, end: string) => {
-  const s = new Date(start).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
-  const e = new Date(end).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+  const s = formatViennaTime(start, 'de-AT');
+  const e = formatViennaTime(end, 'de-AT');
   return `${s} - ${e}`;
 };
 
 // --- STATUS COMPONENT ---
 type StatusConfig = { label: string; style: string; icon: LucideIcon; };
 const STATUS_CONFIGS: Record<string, StatusConfig> = {
-  confirmed: { label: 'Confirmat', style: 'text-emerald-700 bg-emerald-50 border-emerald-100', icon: CheckCircle2 },
-  pending: { label: 'În așteptare', style: 'text-amber-700 bg-amber-50 border-amber-100', icon: Timer },
-  cancelled: { label: 'Anulat', style: 'text-rose-700 bg-rose-50 border-rose-100', icon: XCircle },
-  completed: { label: 'Finalizat', style: 'text-blue-700 bg-blue-50 border-blue-100', icon: FileCheck },
-  rescheduled: { label: 'Reprogramat', style: 'text-purple-700 bg-purple-50 border-purple-100', icon: RefreshCw },
-  interrupted: { label: 'Întrerupt', style: 'text-orange-700 bg-orange-50 border-orange-100', icon: AlertCircle },
-  failed: { label: 'Eșuat', style: 'text-slate-600 bg-slate-100 border-slate-200', icon: AlertOctagon }
+  confirmed: { label: 'Bestätigt', style: 'text-emerald-700 bg-emerald-50 border-emerald-100', icon: CheckCircle2 },
+  pending: { label: 'Ausstehend', style: 'text-amber-700 bg-amber-50 border-amber-100', icon: Timer },
+  cancelled: { label: 'Storniert', style: 'text-rose-700 bg-rose-50 border-rose-100', icon: XCircle },
+  completed: { label: 'Abgeschlossen', style: 'text-blue-700 bg-blue-50 border-blue-100', icon: FileCheck },
+  rescheduled: { label: 'Verschoben', style: 'text-purple-700 bg-purple-50 border-purple-100', icon: RefreshCw },
+  interrupted: { label: 'Unterbrochen', style: 'text-orange-700 bg-orange-50 border-orange-100', icon: AlertCircle },
+  failed: { label: 'Fehlgeschlagen', style: 'text-slate-600 bg-slate-100 border-slate-200', icon: AlertOctagon }
 };
 
 const StatusBadge = ({ status }: { status: string }) => {
@@ -127,9 +128,9 @@ export default function ProgramariPage() {
       {/* Header */}
       <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-12 md:pt-0 pb-8">
         <h1 className="text-2xl font-extrabold text-text-primary tracking-tight mb-1">
-          Programari
+          Termine
         </h1>
-        <p className="text-sm text-text-primary mb-8">Gestionează programarile.</p>
+        <p className="text-sm text-text-primary mb-8">Verwalten Sie Ihre Termine.</p>
 
         <div className="bg-rect border border-border-light p-1 rounded-full inline-flex relative w-full sm:w-auto">
           <button
@@ -138,7 +139,7 @@ export default function ProgramariPage() {
               activeTab === 'upcoming' ? 'bg-white text-text-primary border border-text-primary' : 'text-text-primary'
             }`}
           >
-            Urmează
+            Bevorstehend
           </button>
           <button
             onClick={() => setActiveTab('past')}
@@ -146,7 +147,7 @@ export default function ProgramariPage() {
               activeTab === 'past' ? 'bg-white text-text-primary border border-text-primary' : 'text-text-primary'
             }`}
           >
-            Istoric
+            Vergangen
           </button>
         </div>
       </div>
@@ -155,7 +156,7 @@ export default function ProgramariPage() {
       <div className="max-w-3xl mx-auto px-4 sm:px-6">
         {error && (
           <div className="bg-rose-50 text-rose-600 px-4 py-3 rounded-2xl mb-6 font-medium text-sm border border-rose-100">
-            A apărut o eroare la încărcarea datelor.
+            Beim Laden der Daten ist ein Fehler aufgetreten.
           </div>
         )}
 
@@ -165,10 +166,10 @@ export default function ProgramariPage() {
              <Clock className="w-8 h-8 text-slate-300" />
             </div>
             <h3 className="text-lg font-bold text-text-primary mb-0.5">
-              {activeTab === 'upcoming' ? 'Nicio programare viitoare' : 'Istoric gol'}
+              {activeTab === 'upcoming' ? 'Keine bevorstehenden Termine' : 'Keine vergangenen Termine'}
             </h3>
             <p className="text-text-primary text-sm mb-8 max-w-xs mx-auto">
-              {activeTab === 'upcoming' ? 'Agenda ta este liberă.' : 'Nu ai finalizat nicio consultanță până acum.'}
+              {activeTab === 'upcoming' ? 'Ihr Kalender ist frei.' : 'Sie haben bisher keine Beratung abgeschlossen.'}
             </p>
           </div>
         ) : (
@@ -193,7 +194,7 @@ export default function ProgramariPage() {
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-placeholder font-medium">
                       <div className="flex items-center gap-1.5">
                         {apt.is_physical_appointment ? <MapPin className="w-4 h-4 text-text-primary" /> : <Video className="w-4 h-4 text-placeholder" />}
-                        <span>{apt.is_physical_appointment ? 'Fizic' : 'Video'}</span>
+                        <span>{apt.is_physical_appointment ? 'In der Kanzlei' : 'Online-Video'}</span>
                       </div>
                       <span className="text-slate-300 hidden sm:inline">•</span>
                       <div className="flex items-center gap-1.5">
@@ -206,10 +207,10 @@ export default function ProgramariPage() {
                   <div className="flex flex-col items-end justify-between py-1 shrink-0 text-right pl-2">
                     <div className="text-sm font-bold">
                       {apt.is_physical_appointment ? (
-                        <span className="text-teal-600">Gratuit</span> 
+                        <span className="text-teal-600">Kostenlos</span>
                       ) : (
                         <span className="text-text-primary">
-                          {Number(apt.total_price).toFixed(0)} <span className="text-placeholder font-medium text-xs">RON</span>
+                          {Number(apt.total_price).toFixed(0)} <span className="text-placeholder font-medium text-xs">EUR</span>
                         </span>
                       )}
                     </div>

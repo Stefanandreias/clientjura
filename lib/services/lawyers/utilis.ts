@@ -73,11 +73,15 @@ export function flattenTaxonomy(categories: PublicCategory[]) {
   return out;
 }
 
-/** JSON-LD pentru pagina de rezultate (SEO) */
+/**
+ * JSON-LD ItemList for results page (SEO).
+ * ✅ Uses NEW path: /anwalt/{slug}
+ */
 export function toItemListJsonLd(items: PublicLawyerCard[], baseUrl: string) {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
+    numberOfItems: items.length,
     itemListElement: items.map((it, idx) => {
       const slug =
         it.slug && it.slug.trim().length > 0
@@ -87,55 +91,46 @@ export function toItemListJsonLd(items: PublicLawyerCard[], baseUrl: string) {
       return {
         "@type": "ListItem",
         position: idx + 1,
-        url: `${baseUrl}/rechtsanwaelte/${slug}`,
+        url: `${baseUrl}/anwalt/${slug}`, // ✅ NEW URL
         name: it.business_name,
       };
     }),
   };
 }
 
-
 // ============================================
 // Helper functions pentru Carousel (Home page)
 // ============================================
 
 /**
- * Generează slug SEO-friendly din numele avocatului
- * Identic cu funcția din LawyerCard.tsx pentru consistență
- * @example "Andrei Popescuuu" → "andrei-popescuuu"
+ * Generează slug SEO-friendly din numele avocatului (FALLBACK).
+ * Backend-ul ar trebui să trimită deja `slug`. Folosim asta doar dacă lipsește.
  */
 export function generateLawyerSlug(businessName: string): string {
   return businessName
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "") // Elimină diacritice
+    .replace(/[\u0300-\u036f]/g, "")
     .trim()
-    .replace(/[^a-z0-9\s-]/g, "") // Elimină caractere speciale
-    .replace(/\s+/g, "-") // Spații → liniuțe
-    .replace(/-+/g, "-"); // Multiple liniuțe → una singură
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-");
 }
 
 /**
- * Procesează categoriile pentru afișare în UI
- * Returnează primele 2 categorii + count pentru restul
- * @example categories: ["Drept Penal", "Drept Civil", "Litigii"] 
- * → { visible: ["Drept Penal", "Drept Civil"], remainingCount: 1 }
+ * Procesează categoriile pentru afișare în UI.
+ * Returnează primele 2 + count rest.
  */
 export function processCategoriesForDisplay(
   categories: Array<{ id: string; title: string }>
 ): CategoryDisplay {
-  const titles = categories.map(cat => cat.title);
-  
+  const titles = categories.map((cat) => cat.title);
   return {
-    visible: titles.slice(0, 2), // Primele 2
-    remainingCount: Math.max(0, titles.length - 2), // Restul
+    visible: titles.slice(0, 2),
+    remainingCount: Math.max(0, titles.length - 2),
   };
 }
 
-/**
- * Verifică dacă avocatul oferă consultanță video
- * Trebuie să aibă atât price_from, cât și highlight_service
- */
 export function hasVideoConsultation(
   priceFrom: string | null,
   highlightService: any
@@ -143,24 +138,20 @@ export function hasVideoConsultation(
   return priceFrom !== null && highlightService !== null;
 }
 
-/**
- * Verifică dacă avocatul are KYC verificat
- * Identic cu logica din LawyerCard.tsx
- */
 export function isKycVerified(kycStatus: string, legalVerified: boolean): boolean {
   return kycStatus === "verified" || legalVerified === true;
 }
 
 /**
- * Mapează datele din API la structura necesară pentru UI Carousel
- * Aceasta este funcția principală care procesează fiecare avocat
+ * Mapează API → UI Carousel.
+ * ✅ href folosește URL-ul nou: /anwalt/{slug}
  */
 export function mapLawyerToCardUI(lawyer: PublicLawyerCard): LawyerCardUI {
   const slug =
     lawyer.slug && lawyer.slug.trim().length > 0
       ? lawyer.slug
       : generateLawyerSlug(lawyer.business_name);
-  
+
   return {
     id: lawyer.lawyer_id,
     name: lawyer.business_name,
@@ -173,19 +164,15 @@ export function mapLawyerToCardUI(lawyer: PublicLawyerCard): LawyerCardUI {
     ),
     hasServices: lawyer.has_services || false,
     price: lawyer.price_from,
-    imageUrl: lawyer.avatar_url || "/lawyers/default-avatar.jpg",
-    href: `/rechtsanwaelte/${slug}`,
+    imageUrl: lawyer.avatar_url || "/assets/profile.webp",
+    href: `/anwalt/${slug}`, // ✅ NEW URL
     phone: lawyer.phone || null,
     avg_rating: lawyer.avg_rating ?? null,
     reviews_count: lawyer.reviews_count ?? 0,
+    isNewToJuravia: lawyer.is_new_to_juravia === true,
   };
 }
 
-
-/**
- * Procesează array-ul complet de avocați din API
- * @returns Array de LawyerCardUI gata pentru UI
- */
 export function processLawyersForCarousel(
   lawyers: PublicLawyerCard[]
 ): LawyerCardUI[] {

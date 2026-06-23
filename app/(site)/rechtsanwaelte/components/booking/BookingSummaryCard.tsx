@@ -3,8 +3,7 @@
 import { Separator } from '@/components/ui/separator';
 import { ShieldCheck, MapPin, Video, Check, Calendar, Clock } from 'lucide-react';
 import Image from 'next/image';
-import { format } from 'date-fns';
-import { de } from 'date-fns/locale';
+import { formatPlainDate } from '@/lib/services/lawyers/vienna-time';
 import type { PublicLawyerProfile } from '@/lib/services/lawyers/types';
 
 interface BookingSummaryProps {
@@ -23,7 +22,12 @@ export default function BookingSummaryCard({ lawyer, details }: BookingSummaryPr
   let dateDisplay = 'Datum nicht angegeben';
   try {
     if (details.date) {
-        dateDisplay = format(new Date(details.date), 'EEE, d MMM', { locale: de });
+        // formatPlainDate: "YYYY-MM-DD" fără deplasare de zi pe alte fusuri orare
+        dateDisplay = formatPlainDate(details.date, 'de-AT', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+        });
     }
   } catch (e) {}
 

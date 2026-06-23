@@ -1,11 +1,13 @@
 // lib/review/review.ts
 
-import { getApiBase, jsonFetch, authJsonFetch } from "./utils";
+import { authedRequest } from "@/lib/api/api";
+import { getApiBase, jsonFetch } from "./utils";
 import type {
   ReviewClientItem,
   ReviewPublicItem,
   UpsertDirectReviewPayload,
   CompleteVerifiedReviewPayload,
+  UpdateDirectReviewPayload,
 } from "./types";
 
 const PREFIX = "/api/reviews";
@@ -38,11 +40,19 @@ export async function getPublicReviews(
 // ─── GET /api/reviews/client/ ─────────────────────────────────────────────────
 // ClientReviewPermission (role=client, autentificat)
 // Returnează toate recenziile clientului autentificat (verified + direct, orice status)
+// Opțional: ?lawyer_id=... (backend-ul filtrează în get_queryset)
+// authedRequest: Bearer + refresh-on-401 + retry o singură dată (lib/api/api.ts)
 
-export async function getMyReviews(): Promise<ReviewClientItem[]> {
-  const apiBase = getApiBase();
-  const url = `${apiBase}${PREFIX}/client/`;
-  return authJsonFetch<ReviewClientItem[]>(url, { cache: "no-store" });
+export async function getMyReviews(
+  params?: { lawyer_id?: string }
+): Promise<ReviewClientItem[]> {
+  const qs = new URLSearchParams();
+  if (params?.lawyer_id) qs.set("lawyer_id", params.lawyer_id);
+
+  const query = qs.toString();
+  return authedRequest<ReviewClientItem[]>(
+    `${PREFIX}/client/${query ? `?${query}` : ""}`
+  );
 }
 
 // ─── POST /api/reviews/client/ ───────────────────────────────────────────────
@@ -54,13 +64,9 @@ export async function getMyReviews(): Promise<ReviewClientItem[]> {
 export async function upsertDirectReview(
   payload: UpsertDirectReviewPayload
 ): Promise<ReviewClientItem> {
-  const apiBase = getApiBase();
-  const url = `${apiBase}${PREFIX}/client/`;
-
-  return authJsonFetch<ReviewClientItem>(url, {
+  return authedRequest<ReviewClientItem>(`${PREFIX}/client/`, {
     method: "POST",
-    cache: "no-store",
-    body: JSON.stringify(payload),
+    body: payload,
   });
 }
 
@@ -69,19 +75,13 @@ export async function upsertDirectReview(
 // Actualizează o recenzie existentă (ex: din dashboard).
 // Backend: ReviewClientUpsertSerializer → returnează ReviewClientListSerializer
 
-import type { UpdateDirectReviewPayload } from "./types"; // Asigură-te că e importat sus
-
 export async function updateDirectReview(
   reviewId: string,
   payload: UpdateDirectReviewPayload
 ): Promise<ReviewClientItem> {
-  const apiBase = getApiBase();
-  const url = `${apiBase}${PREFIX}/client/${reviewId}/`;
-
-  return authJsonFetch<ReviewClientItem>(url, {
+  return authedRequest<ReviewClientItem>(`${PREFIX}/client/${reviewId}/`, {
     method: "PATCH",
-    cache: "no-store",
-    body: JSON.stringify(payload),
+    body: payload,
   });
 }
 
@@ -95,12 +95,8 @@ export async function completeVerifiedReview(
   reviewId: string,
   payload: CompleteVerifiedReviewPayload
 ): Promise<ReviewClientItem> {
-  const apiBase = getApiBase();
-  const url = `${apiBase}${PREFIX}/client/${reviewId}/complete/`;
-
-  return authJsonFetch<ReviewClientItem>(url, {
+  return authedRequest<ReviewClientItem>(`${PREFIX}/client/${reviewId}/complete/`, {
     method: "POST",
-    cache: "no-store",
-    body: JSON.stringify(payload),
+    body: payload,
   });
 }

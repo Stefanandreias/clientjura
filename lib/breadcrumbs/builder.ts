@@ -1,51 +1,61 @@
 // lib/breadcrumbs/builder.ts
-// ✅ STEP 2: Logica de construire breadcrumbs
+// ✅ Builds breadcrumb items with SEO-friendly path-based URLs.
 
-import type { BreadcrumbItem, BreadcrumbParams } from './types';
+import type { BreadcrumbItem, BreadcrumbParams } from "./types";
+import { buildListUrl } from "@/lib/url/build-list-url";
 
 export function buildBreadcrumbs(params: BreadcrumbParams): BreadcrumbItem[] {
   const crumbs: BreadcrumbItem[] = [];
 
-  // 1. Acasă (mereu primul)
+  // 1. Startseite
   crumbs.push({
-    label: 'Pagina principală',
-    href: '/',
+    label: "Startseite",
+    href: "/",
   });
 
-  // 2. Avocați (mereu al doilea)
+  // 2. Anwälte (root list)
   crumbs.push({
-    label: 'Avocați',
-    href: '/rechtsanwaelte',
+    label: "Anwälte",
+    href: "/rechtsanwaelte",
   });
 
-  // 3. Oraș (dacă există)
+  // 3. City (clickable when more crumbs follow)
   if (params.city) {
+    const hasMoreCrumbs = !!(
+      (params.categoryId && params.categoryTitle) ||
+      (params.subcategoryId && params.subcategoryTitle)
+    );
+
     crumbs.push({
       label: params.city,
-      href: `/rechtsanwaelte?city=${encodeURIComponent(params.city)}`,
+      // ✅ Path-based URL: /rechtsanwaelte/wien
+      // No href if it's the last crumb (current page)
+      href: hasMoreCrumbs
+        ? buildListUrl({ city: params.city })
+        : undefined,
     });
   }
 
-  // 4. Categorie sau Subcategorie (dacă există)
-  if (params.subcategoryId && params.subcategoryTitle) {
-    // Subcategorie (current page - no link)
-    const href = params.city
-      ? `/rechtsanwaelte?city=${encodeURIComponent(params.city)}&subcategory_id=${params.subcategoryId}`
-      : `/rechtsanwaelte?subcategory_id=${params.subcategoryId}`;
-    
-    crumbs.push({
-      label: params.subcategoryTitle,
-      href: undefined, // Current page
-    });
-  } else if (params.categoryId && params.categoryTitle) {
-    // Categorie (current page - no link)
-    const href = params.city
-      ? `/rechtsanwaelte?city=${encodeURIComponent(params.city)}&category_id=${params.categoryId}`
-      : `/rechtsanwaelte?category_id=${params.categoryId}`;
-    
+  // 4. Category — clickable if subcategory follows
+  if (params.categoryId && params.categoryTitle) {
+    const hasSubcategory = !!(params.subcategoryId && params.subcategoryTitle);
+
     crumbs.push({
       label: params.categoryTitle,
-      href: undefined, // Current page
+      href: hasSubcategory
+        ? buildListUrl({
+            city: params.city,
+            categorySlug: params.categorySlug,
+          })
+        : undefined, // Current page when no subcategory
+    });
+  }
+
+  // 5. Subcategory (always current page — no href)
+  if (params.subcategoryId && params.subcategoryTitle) {
+    crumbs.push({
+      label: params.subcategoryTitle,
+      href: undefined,
     });
   }
 

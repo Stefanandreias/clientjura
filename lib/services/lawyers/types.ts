@@ -68,6 +68,9 @@ export type PublicLawyerCard = {
   avg_rating: string | null;     // ex: "3.25" sau null dacă n-are reviews
   reviews_count: number;         // ex: 4
 
+  /** True dacă profilul a fost creat în ultimele 90 de zile (badge „Neu auf Juravia”) */
+  is_new_to_juravia?: boolean;
+
   // (opțional) legacy, dacă ai deja UI care folosește astea
   rating?: number | null;
   reviewCount?: number | null;
@@ -160,6 +163,9 @@ export type LawyerCardUI = {
   // ✅ Rating (aliniat cu PublicLawyerCard)
   avg_rating: string | null;
   reviews_count: number;
+
+  /** True dacă profilul a fost creat în ultimele 90 de zile (badge „Neu auf Juravia”) */
+  isNewToJuravia: boolean;
 };
 
 // === Extra types for public lawyer profile details ===
@@ -216,6 +222,9 @@ export type PublicLawyerProfile = PublicLawyerCard & {
   social_media_status: boolean;
   general_link: string | null;
   bar_association: string | null;
+  /** True dacă avocatul poate primi plăți (Stripe Connect). Gate UI pentru
+   *  consultația online-video; întâlnirile fizice nu depind de acest flag. */
+  can_receive_payments: boolean;
   media: PublicVendorMedia[];
   certificates: PublicVendorCertificate[];
   service_categories: PublicVendorServiceCategory[];

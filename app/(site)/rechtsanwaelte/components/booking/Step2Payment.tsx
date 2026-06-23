@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
@@ -15,7 +15,10 @@ import {
 // Importăm funcția pentru aplicarea voucherului creată anterior
 import { applyVoucher } from '@/lib/services/lawyers';
 
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
+// Cheia publishable a platformei. NU apelăm loadStripe la nivel de modul:
+// Stripe se inițializează scoped pe contul conectat al avocatului (Connect
+// Direct Charge) abia după ce avem stripe_account_id din răspunsul backend-ului.
+const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 
 interface Step2Props {
   onBack: () => void;
@@ -34,8 +37,9 @@ interface Step2Props {
     appointmentId: string;
     clientSecret: string;
     expiresAt: Date;
+    stripeAccountId?: string;
   } | null;
-  onPaymentDataCreated?: (data: { appointmentId: string; clientSecret: string; expiresAt: Date }) => void;
+  onPaymentDataCreated?: (data: { appointmentId: string; clientSecret: string; expiresAt: Date; stripeAccountId?: string }) => void;
   onPaymentSuccess?: () => void;
   // --- NOU PENTRU VOUCHER ---
   onDiscountApplied?: (amount: number, finalAmount: number, code: string) => void;
@@ -47,7 +51,7 @@ function ExpiryDialog({ lawyerSlug, onBack }: { lawyerSlug?: string; onBack: () 
 
   const handleGoBack = () => {
     if (lawyerSlug) {
-      router.push(`/rechtsanwaelte/${lawyerSlug}`);
+      router.push(`/anwalt/${lawyerSlug}`);
     } else {
       onBack();
     }
@@ -501,6 +505,9 @@ export default function Step2Payment({
   const [clientSecret, setClientSecret] = useState<string | null>(restoredPaymentData?.clientSecret || null);
   const [appointmentId, setAppointmentId] = useState<string | null>(restoredPaymentData?.appointmentId || null);
   const [expiresAt, setExpiresAt] = useState<Date | null>(restoredPaymentData?.expiresAt || null);
+  // Contul conectat al avocatului (Stripe Connect) — necesar pentru confirmarea
+  // Direct Charge. Vine din răspunsul backend-ului (sau din datele restaurate).
+  const [stripeAccountId, setStripeAccountId] = useState<string | null>(restoredPaymentData?.stripeAccountId || null);
   const [error, setError] = useState<string | null>(null);
   const hasCreated = useRef(false);
 
@@ -508,6 +515,14 @@ export default function Step2Payment({
   const [voucherCode, setVoucherCode] = useState('');
   const [isApplyingVoucher, setIsApplyingVoucher] = useState(false);
   const [appliedCode, setAppliedCode] = useState<string | null>(null);
+
+  // Stripe.js scoped pe contul conectat al avocatului (Connect Direct Charge).
+  // Fără cheie publishable sau fără cont conectat → null → UI de eroare controlat
+  // (în loc de crash sau „No such payment_intent" la confirmare).
+  const stripePromise = useMemo(() => {
+    if (!STRIPE_PUBLISHABLE_KEY || !stripeAccountId) return null;
+    return loadStripe(STRIPE_PUBLISHABLE_KEY, { stripeAccount: stripeAccountId });
+  }, [stripeAccountId]);
 
   useEffect(() => {
     if (restoredPaymentData) {
@@ -549,9 +564,19 @@ export default function Step2Payment({
 
       setClientSecret(response.client_secret);
       setAppointmentId(response.appointment.id);
-      
-      const expiry = new Date();
-      expiry.setMinutes(expiry.getMinutes() + 10);
+      // Cont conectat pentru confirmarea Direct Charge (poate lipsi dacă backend-ul
+      // nu îl trimite → render-ul afișează eroare controlată de inițializare).
+      setStripeAccountId(response.stripe_account_id || null);
+
+      // Fallback-ul de 10 minute oglindește APPOINTMENT_EXPIRATION_MINUTES din backend.
+      let expiry: Date;
+      const deadline = response.payment_deadline ? new Date(response.payment_deadline) : null;
+      if (deadline && !isNaN(deadline.getTime())) {
+        expiry = deadline;
+      } else {
+        expiry = new Date();
+        expiry.setMinutes(expiry.getMinutes() + 10);
+      }
       setExpiresAt(expiry);
       
       if (onPaymentDataCreated) {
@@ -559,6 +584,7 @@ export default function Step2Payment({
           appointmentId: response.appointment.id,
           clientSecret: response.client_secret,
           expiresAt: expiry,
+          stripeAccountId: response.stripe_account_id,
         });
       }
       
@@ -642,7 +668,10 @@ export default function Step2Payment({
   }
 
   const needsStripe = price > 0;
-  if (error || !appointmentId || !expiresAt || (needsStripe && !clientSecret)) {
+  // Plată necesară dar Stripe nu s-a putut inițializa (cheie publishable lipsă
+  // sau cont conectat lipsă) → eroare controlată, nu crash.
+  const stripeInitFailed = needsStripe && !stripePromise;
+  if (error || !appointmentId || !expiresAt || (needsStripe && !clientSecret) || stripeInitFailed) {
     return (
       <div className="bg-white rounded-xl border border-gray-200 p-8">
         <div className="flex flex-col items-center text-center py-12">

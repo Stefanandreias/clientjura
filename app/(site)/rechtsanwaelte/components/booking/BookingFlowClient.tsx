@@ -12,6 +12,7 @@ import {
   generateIdempotencyKey,
   formatStartDateTime,
 } from '@/lib/services/lawyers/appointment';
+import { formatViennaTime } from '@/lib/services/lawyers/vienna-time';
 
 import Step1Details from './Step1Details';
 import Step2Payment from './Step2Payment';
@@ -54,6 +55,7 @@ interface BookingFlowState {
   appointmentId: string | null;
   clientSecret: string | null;
   expiresAt: string | null; // ISO string
+  stripeAccountId: string | null; // Stripe Connect — cont conectat pentru Direct Charge
   lawyerId: string;
   // --- NOU PENTRU VOUCHER ---
   discountData?: { amount: number; final: number; code: string; } | null;
@@ -82,14 +84,32 @@ export default function BookingFlowClient({ lawyer, bookingDetails }: ClientProp
     appointmentId: string;
     clientSecret: string;
     expiresAt: Date;
+    stripeAccountId?: string;
   } | null>(null);
 
   // --- NOU PENTRU VOUCHER ---
   const [discountData, setDiscountData] = useState<{ amount: number; final: number; code: string; } | null>(null);
 
+  // Disponibilitatea plăților online (Stripe Connect). Dacă avocatul nu poate
+  // primi plăți, consultația online-video nu este disponibilă. Întâlnirile
+  // fizice (gratuite) NU depind de acest flag.
+  const canReceivePayments = Boolean(lawyer?.can_receive_payments);
+  const hasPhysicalType = offeringTypes.some(
+    (ot) => ot.type === 'physical' && ot.is_active
+  );
+
   // Modificat calculul prețului pentru a ține cont de reducere
   const basePrice = serviceType === 'physical' ? 0 : bookingDetails.basePrice;
   const currentPrice = discountData ? discountData.final : basePrice;
+
+  // Dacă online-video devine indisponibil (avocatul nu poate primi plăți) și
+  // este selectat în prezent, comutăm automat la „In der Kanzlei" dacă există.
+  useEffect(() => {
+    if (offeringTypesLoading) return;
+    if (!canReceivePayments && serviceType === 'online' && hasPhysicalType) {
+      setServiceType('physical');
+    }
+  }, [offeringTypesLoading, canReceivePayments, serviceType, hasPhysicalType]);
 
   // --- STORAGE HELPERS ---
   
@@ -106,6 +126,7 @@ export default function BookingFlowClient({ lawyer, bookingDetails }: ClientProp
       appointmentId: restoredPaymentData?.appointmentId || null,
       clientSecret: restoredPaymentData?.clientSecret || null,
       expiresAt: restoredPaymentData?.expiresAt?.toISOString() || null,
+      stripeAccountId: restoredPaymentData?.stripeAccountId || null,
       lawyerId: bookingDetails.lawyerId,
       discountData, // --- NOU PENTRU VOUCHER ---
       ...overrides,
@@ -188,6 +209,7 @@ export default function BookingFlowClient({ lawyer, bookingDetails }: ClientProp
           appointmentId: storedState.appointmentId,
           clientSecret: storedState.clientSecret,
           expiresAt: new Date(storedState.expiresAt),
+          stripeAccountId: storedState.stripeAccountId || undefined,
         });
       }
     }
@@ -230,7 +252,7 @@ export default function BookingFlowClient({ lawyer, bookingDetails }: ClientProp
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       clearState(); // Clear state on logout
-      const redirectUrl = lawyer?.slug ? `/rechtsanwaelte/${lawyer.slug}` : '/rechtsanwaelte';
+      const redirectUrl = lawyer?.slug ? `/anwalt/${lawyer.slug}` : '/rechtsanwaelte';
       router.push(redirectUrl);
     }
   }, [authLoading, isAuthenticated, router, lawyer?.slug]);
@@ -279,6 +301,13 @@ export default function BookingFlowClient({ lawyer, bookingDetails }: ClientProp
     setIsLoading(true);
     
     try {
+      // Guard: online-video nu este disponibil dacă avocatul nu poate primi plăți
+      if (serviceType === 'online' && !canReceivePayments) {
+        toast.error('Online-Video ist für diesen Anwalt nicht verfügbar.');
+        setIsLoading(false);
+        return;
+      }
+
       const targetType = serviceType === 'physical' ? 'physical' : 'video';
       const matchingOfferingType = offeringTypes.find(ot => ot.type === targetType && ot.is_active);
       
@@ -338,13 +367,15 @@ export default function BookingFlowClient({ lawyer, bookingDetails }: ClientProp
         const timePattern = /(\d{2}:\d{2})/g;
         validationMessage = validationMessage.replace(timePattern, (match: string) => {
           try {
+            // Orele din mesajul DRF sunt UTC → le afișăm pe ceasul Vienei,
+            // nu pe fusul vizitatorului
             const [hours, minutes] = match.split(':').map(Number);
             const utcDate = new Date();
             utcDate.setUTCHours(hours, minutes, 0, 0);
-            return utcDate.toLocaleTimeString('de-AT', { 
-              hour: '2-digit', 
+            return formatViennaTime(utcDate, 'de-AT', {
+              hour: '2-digit',
               minute: '2-digit',
-              hour12: false 
+              hour12: false,
             });
           } catch {
             return match;
@@ -434,7 +465,7 @@ export default function BookingFlowClient({ lawyer, bookingDetails }: ClientProp
     }
   };
 
-  const handlePaymentDataCreated = (data: { appointmentId: string; clientSecret: string; expiresAt: Date }) => {
+  const handlePaymentDataCreated = (data: { appointmentId: string; clientSecret: string; expiresAt: Date; stripeAccountId?: string }) => {
     setRestoredPaymentData(data);
     // State will be auto-saved by useEffect
   };
@@ -475,13 +506,14 @@ export default function BookingFlowClient({ lawyer, bookingDetails }: ClientProp
       <div className="flex flex-col lg:flex-row gap-8 items-start relative z-10">
           <div className="w-full lg:flex-1 order-2 lg:order-1">
               {step === 1 ? (
-                  <Step1Details 
+                  <Step1Details
                     user={userForComponents}
                     serviceType={serviceType}
                     setServiceType={setServiceType}
                     bookingNotes={bookingNotes}
                     setBookingNotes={setBookingNotes}
-                    price={currentPrice}
+                    videoPrice={bookingDetails.basePrice}
+                    videoDisabled={!canReceivePayments}
                     onNext={handleNext}
                   />
               ) : (

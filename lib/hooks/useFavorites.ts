@@ -6,6 +6,12 @@ import { useState, useEffect, useCallback, useRef } from "react";
 const FAVORITES_KEY = "lawyer_favorites";
 const LOADING_DELAY = 300; // ms - pentru smooth UX
 
+// Eveniment global: localStorage rămâne sursa unică de adevăr, iar acest event
+// notifică TOATE instanțele useFavorites din același tab (Header, carduri,
+// pagina /favorite) să se resincronizeze imediat după add/remove.
+// (Evenimentul nativ `storage` se declanșează doar între tab-uri, nu în același tab.)
+const FAVORITES_EVENT = "favorites:changed";
+
 /**
  * Hook pentru gestionarea favorites cu localStorage
  * Cu queue pentru a preveni race conditions la click-uri rapide
@@ -34,12 +40,37 @@ export function useFavorites() {
     }
   }, []);
 
+  // Resincronizare globală: ascultă evenimentul custom (același tab) + `storage`
+  // (alte tab-uri). Orice add/remove din orice instanță actualizează toate
+  // celelalte instanțe (inclusiv badge-ul din Header) fără refresh.
+  useEffect(() => {
+    const sync = () => {
+      try {
+        const stored = localStorage.getItem(FAVORITES_KEY);
+        const parsed = stored ? JSON.parse(stored) : [];
+        setFavorites(Array.isArray(parsed) ? parsed : []);
+      } catch {
+        setFavorites([]);
+      }
+    };
+
+    window.addEventListener(FAVORITES_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(FAVORITES_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
   // Salvează favorites în localStorage și updatează state
   const saveFavorites = useCallback((newFavorites: string[]) => {
     try {
       localStorage.setItem(FAVORITES_KEY, JSON.stringify(newFavorites));
       setFavorites(newFavorites);
-      console.log("[useFavorites] Saved to localStorage:", newFavorites);
+      // Notifică celelalte instanțe (Header badge etc.) din același tab.
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event(FAVORITES_EVENT));
+      }
     } catch (error) {
       console.error("[useFavorites] Failed to save to localStorage:", error);
     }

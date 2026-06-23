@@ -1,10 +1,20 @@
+// app/(site)/rechtsanwaelte/components/ActiveFiltersChips.tsx
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useMemo, useCallback, useTransition } from "react";
+import type { PublicCategory } from "@/lib/services/lawyers/types";
+import { buildListUrl } from "@/lib/url/build-list-url";
+import { parseFilterSegmentsWithRegion } from "@/lib/url/parse-filters";
 
 interface ActiveFiltersChipsProps {
   categoryLabels?: Map<string, string>;
+  /**
+   * Optional — needed to parse city slug back to original name
+   * for rebuilding URL when removing category from path.
+   */
+  cities?: string[];
+  taxonomyCategories?: PublicCategory[];
 }
 
 const EXPERIENCE_LABELS: Record<string, string> = {
@@ -12,9 +22,8 @@ const EXPERIENCE_LABELS: Record<string, string> = {
   "3-5": "3–5 Jahre",
   "5-10": "5–10 Jahre",
   "10+": "10+ Jahre",
-} as const;
+};
 
-// ✅ Extrage icon-ul ca component separat (nu trebuie memoizat)
 function CloseIcon() {
   return (
     <svg
@@ -30,75 +39,137 @@ function CloseIcon() {
   );
 }
 
-export function ActiveFiltersChips({ categoryLabels }: ActiveFiltersChipsProps) {
+export function ActiveFiltersChips({
+  categoryLabels,
+  cities = [],
+  taxonomyCategories = [],
+}: ActiveFiltersChipsProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
-  // ✅ Extrage toate filter values o singură dată
+  // Build minimal taxonomy for parser
+  const taxonomyForParse = useMemo(
+    () => ({
+      categories: taxonomyCategories,
+      updated_at: null,
+      popular: [],
+    }),
+    [taxonomyCategories]
+  );
+
+  // ✅ Parse current PATH state (city + category + subcategory)
+  const pathState = useMemo(() => {
+    if (!pathname) return { regionSlug: undefined, city: undefined, categorySlug: undefined };
+    const segments = pathname
+      .replace(/^\/rechtsanwaelte\/?/, "")
+      .split("/")
+      .filter(Boolean);
+    const parsed = parseFilterSegmentsWithRegion(segments, taxonomyForParse, cities);
+    return {
+      regionSlug: parsed.regionSlug,
+      city: parsed.city,
+      categorySlug: parsed.categorySlug,
+    };
+  }, [pathname, taxonomyForParse, cities]);
+
+  // Secondary filters from QUERY
   const languages = useMemo(() => searchParams.getAll("languages"), [searchParams]);
-  const categorySlugs = useMemo(() => searchParams.getAll("category"), [searchParams]);
   const experience = useMemo(() => searchParams.get("experience"), [searchParams]);
+  // Rating can be multi-valued (?rating=5&rating=4). Sort desc for stable display.
+  const ratings = useMemo(
+    () => searchParams.getAll("rating").slice().sort((a, b) => Number(b) - Number(a)),
+    [searchParams]
+  );
 
   const hasAny = useMemo(
-    () => languages.length > 0 || categorySlugs.length > 0 || !!experience,
-    [languages.length, categorySlugs.length, experience]
+    () =>
+      languages.length > 0 ||
+      !!pathState.categorySlug ||
+      !!experience ||
+      ratings.length > 0,
+    [languages.length, pathState.categorySlug, experience, ratings.length]
   );
 
-  // ✅ Helper function pentru URL updates - DRY principle
-  const updateUrl = useCallback((updater: (params: URLSearchParams) => void) => {
-    const params = new URLSearchParams(searchParams.toString());
-    updater(params);
-    params.delete("page");
-    
-    const qs = params.toString();
-    startTransition(() => {
-      router.push(qs ? `?${qs}` : "?", { scroll: false });
-    });
-  }, [searchParams, router]);
+  // Helper: update query string, preserving pathname
+  const updateQuery = useCallback(
+    (updater: (params: URLSearchParams) => void) => {
+      const params = new URLSearchParams(searchParams.toString());
+      updater(params);
+      params.delete("page");
 
-  // ✅ Handlers simplificați cu helper
+      const qs = params.toString();
+      const url = qs ? `${pathname}?${qs}` : pathname;
+
+      startTransition(() => {
+        router.push(url, { scroll: false });
+      });
+    },
+    [searchParams, pathname, router]
+  );
+
+  // Remove language (query)
   const removeLanguage = useCallback(
     (language: string) => {
-      updateUrl((params) => {
+      updateQuery((params) => {
         const all = params.getAll("languages");
         params.delete("languages");
-        all
-          .filter((l) => l !== language)
-          .forEach((l) => params.append("languages", l));
+        all.filter((l) => l !== language).forEach((l) => params.append("languages", l));
       });
     },
-    [updateUrl]
+    [updateQuery]
   );
 
-  const removeCategory = useCallback(
-    (slug: string) => {
-      updateUrl((params) => {
-        const all = params.getAll("category");
-        params.delete("category");
-        all
-          .filter((s) => s !== slug)
-          .forEach((s) => params.append("category", s));
-      });
-    },
-    [updateUrl]
-  );
-
+  // Remove experience (query)
   const clearExperience = useCallback(() => {
-    updateUrl((params) => {
+    updateQuery((params) => {
       params.delete("experience");
     });
-  }, [updateUrl]);
+  }, [updateQuery]);
 
-  // ✅ Memoizează category labels o singură dată
-  const categoryChips = useMemo(
-    () =>
-      categorySlugs.map((slug) => ({
-        slug,
-        label: categoryLabels?.get(slug) || slug,
-      })),
-    [categorySlugs, categoryLabels]
+  // Remove a single rating value (query) — preserves other ratings + scope
+  const removeRating = useCallback(
+    (stars: string) => {
+      updateQuery((params) => {
+        const all = params.getAll("rating");
+        params.delete("rating");
+        all.filter((r) => r !== stars).forEach((r) => params.append("rating", r));
+      });
+    },
+    [updateQuery]
   );
+
+  const ratingLabel = useCallback(
+    (stars: string): string => (stars === "1" ? "1 Stern" : `${stars} Sterne`),
+    []
+  );
+
+  // ✅ Remove category — rebuild PATH without it (preserve city + secondary)
+  const removeCategory = useCallback(() => {
+    const url = buildListUrl({
+      city: pathState.regionSlug ? undefined : pathState.city,
+      regionSlug: pathState.regionSlug,
+      categorySlug: undefined, // ← removed
+      rating: searchParams.getAll("rating"),
+      languages: searchParams.getAll("languages").length > 0
+        ? searchParams.getAll("languages")
+        : searchParams.get("languages")?.split(",").filter(Boolean),
+      experience: searchParams.get("experience") || undefined,
+      sort: (searchParams.get("sort") as any) || undefined,
+    });
+
+    startTransition(() => {
+      router.push(url, { scroll: false });
+    });
+  }, [pathState.regionSlug, pathState.city, searchParams, router]);
+
+  // Resolve category label
+  const activeCategoryChip = useMemo(() => {
+    if (!pathState.categorySlug) return null;
+    const label = categoryLabels?.get(pathState.categorySlug) || pathState.categorySlug;
+    return { slug: pathState.categorySlug, label };
+  }, [pathState.categorySlug, categoryLabels]);
 
   if (!hasAny) return null;
 
@@ -109,7 +180,7 @@ export function ActiveFiltersChips({ categoryLabels }: ActiveFiltersChipsProps) 
           isPending ? "opacity-50 pointer-events-none" : "opacity-100"
         }`}
       >
-        {/* Languages */}
+        {/* Languages (query) */}
         {languages.map((language) => (
           <FilterChip
             key={`lang-${language}`}
@@ -119,17 +190,17 @@ export function ActiveFiltersChips({ categoryLabels }: ActiveFiltersChipsProps) 
           />
         ))}
 
-        {/* Categories */}
-        {categoryChips.map(({ slug, label }) => (
+        {/* Category (path) */}
+        {activeCategoryChip && (
           <FilterChip
-            key={`cat-${slug}`}
-            label={label}
-            onRemove={() => removeCategory(slug)}
-            ariaLabel={`Filter entfernen: ${label}`}
+            key={`cat-${activeCategoryChip.slug}`}
+            label={activeCategoryChip.label}
+            onRemove={removeCategory}
+            ariaLabel={`Filter entfernen: ${activeCategoryChip.label}`}
           />
-        ))}
+        )}
 
-        {/* Experience */}
+        {/* Experience (query) */}
         {experience && EXPERIENCE_LABELS[experience] && (
           <FilterChip
             key="exp"
@@ -138,12 +209,21 @@ export function ActiveFiltersChips({ categoryLabels }: ActiveFiltersChipsProps) 
             ariaLabel={`Filter entfernen: ${EXPERIENCE_LABELS[experience]}`}
           />
         )}
+
+        {/* Rating (query, multi-valued) */}
+        {ratings.map((stars) => (
+          <FilterChip
+            key={`rating-${stars}`}
+            label={ratingLabel(stars)}
+            onRemove={() => removeRating(stars)}
+            ariaLabel={`Filter entfernen: ${ratingLabel(stars)}`}
+          />
+        ))}
       </div>
     </div>
   );
 }
 
-// ✅ Component separat pentru chip - reusable și testabil
 interface FilterChipProps {
   label: string;
   onRemove: () => void;

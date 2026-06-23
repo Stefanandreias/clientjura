@@ -17,7 +17,7 @@ function Row({ label, value, onEdit }: { label: string; value: string; onEdit: (
         onClick={onEdit}
         className="text-sm text-blue-600 hover:text-blue-800 hover:underline sm:ml-4 shrink-0 text-left"
       >
-        Editați
+        Bearbeiten
       </button>
     </div>
   );
@@ -39,7 +39,7 @@ function ActionButtons({
         disabled={loading}
         className="px-5 py-2 bg-blue-600 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold rounded transition-colors"
       >
-        {loading ? "Se salvează..." : "Salvează"}
+        {loading ? "Wird gespeichert..." : "Speichern"}
       </button>
     </div>
   );
@@ -71,9 +71,9 @@ export default function ProfilePage() {
       await api.updateProfile(infoForm);
       await refreshUser();
       setEditingInfo(false);
-      toast.success("Numele a fost actualizat cu succes.");
+      toast.success("Name wurde erfolgreich aktualisiert.");
     } catch (err: any) {
-      toast.error(err?.message || "Eroare la salvarea numelui.");
+      toast.error(err?.message || "Fehler beim Speichern des Namens.");
     } finally {
       setInfoLoading(false);
     }
@@ -99,9 +99,9 @@ export default function ProfilePage() {
       await api.updatePhoneNumber(phoneForm);
       await refreshUser();
       setEditingPhone(false);
-      toast.success("Numărul de telefon a fost actualizat cu succes.");
+      toast.success("Telefonnummer wurde erfolgreich aktualisiert.");
     } catch (err: any) {
-      toast.error(err?.message || "Eroare la salvarea numărului de telefon.");
+      toast.error(err?.message || "Fehler beim Speichern der Telefonnummer.");
     } finally {
       setPhoneLoading(false);
     }
@@ -119,7 +119,7 @@ export default function ProfilePage() {
   if (!user) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
-        <p className="text-sm text-gray-500">Se încarcă profilul...</p>
+        <p className="text-sm text-gray-500">Profil wird geladen...</p>
       </div>
     );
   }
@@ -137,16 +137,16 @@ export default function ProfilePage() {
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="15 18 9 12 15 6" />
             </svg>
-            Înapoi la contul meu
+            Zurück zu meinem Konto
           </Link>
         </div>
 
         {/* Header */}
         <div className="flex items-start justify-between mb-2">
           <div>
-            <h1 className="text-3xl font-bold text-[#1a1a1a] leading-tight">Detalii personale</h1>
+            <h1 className="text-3xl font-bold text-[#1a1a1a] leading-tight">Persönliche Daten</h1>
             <p className="text-sm text-[#1a1a1a] mt-1">
-              Actualizați informațiile dvs. și aflați cum sunt utilizate.
+              Aktualisieren Sie Ihre Informationen und erfahren Sie, wie diese verwendet werden.
             </p>
           </div>
           <div className="w-14 h-14 rounded-full bg-yellow-400 flex items-center justify-center shrink-0 ml-4 cursor-pointer relative overflow-hidden group border-2 border-gray-200">
@@ -165,19 +165,19 @@ export default function ProfilePage() {
         {/* ---- Nume ---- */}
         {!editingInfo ? (
           <Row
-            label="Nume"
+            label="Name"
             value={`${user.first_name} ${user.last_name}`}
             onEdit={() => setEditingInfo(true)}
           />
         ) : (
           <div className="py-5 border-b border-gray-200">
             <div className="flex flex-col sm:flex-row sm:items-start gap-4">
-              <span className="text-sm font-medium text-[#1a1a1a] sm:w-44 shrink-0 pt-6">Nume</span>
+              <span className="text-sm font-medium text-[#1a1a1a] sm:w-44 shrink-0 pt-6">Name</span>
               <div className="flex-1">
                 <div className="flex flex-col sm:flex-row gap-3">
                   <div className="flex-1">
                     <label className="text-xs text-placeholder mb-1 block">
-                      Prenume <span className="text-red-600">*</span>
+                      Vorname <span className="text-red-600">*</span>
                     </label>
                     <input
                       name="first_name"
@@ -188,7 +188,7 @@ export default function ProfilePage() {
                   </div>
                   <div className="flex-1">
                     <label className="text-xs text-placeholder mb-1 block">
-                      Nume <span className="text-red-600">*</span>
+                      Nachname <span className="text-red-600">*</span>
                     </label>
                     <input
                       name="last_name"
@@ -202,7 +202,7 @@ export default function ProfilePage() {
                       onClick={handleInfoCancel}
                       className="text-sm text-blue-600 hover:text-blue-800 hover:underline whitespace-nowrap"
                     >
-                      Anulează
+                      Abbrechen
                     </button>
                   </div>
                 </div>
@@ -214,14 +214,14 @@ export default function ProfilePage() {
 
         {/* ---- Email (read-only) ---- */}
         <div className="py-5 border-b border-gray-200 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-0">
-          <span className="text-sm font-medium text-[#1a1a1a] sm:w-44 shrink-0">Adresă de e-mail</span>
+          <span className="text-sm font-medium text-[#1a1a1a] sm:w-44 shrink-0">E-Mail-Adresse</span>
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm text-[#1a1a1a]">{user.email}</span>
-              <span className="text-xs font-semibold text-white bg-green-700 px-2 py-0.5 rounded">Verificat</span>
+              <span className="text-xs font-semibold text-white bg-green-700 px-2 py-0.5 rounded">Verifiziert</span>
             </div>
             <p className="text-xs text-[#1a1a1a] mt-1">
-              Acesta este e-mailul pe care îl folosiți pentru a vă înregistra. Aici veți primi și confirmările programărilor dvs.
+              Dies ist die E-Mail-Adresse, die Sie zur Anmeldung verwenden. Hier erhalten Sie auch die Bestätigungen Ihrer Termine.
             </p>
           </div>
         </div>
@@ -229,27 +229,27 @@ export default function ProfilePage() {
         {/* ---- Telefon ---- */}
         {!editingPhone ? (
           <div className="py-5 border-b border-gray-200 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-0">
-            <span className="text-sm font-medium text-[#1a1a1a] sm:w-44 shrink-0">Număr de telefon</span>
+            <span className="text-sm font-medium text-[#1a1a1a] sm:w-44 shrink-0">Telefonnummer</span>
             <div className="flex-1">
               <div className="flex items-center gap-2">
-                <span className="text-xl">🇷🇴</span>
+                <span className="text-xl">🇦🇹</span> {/* Schimbat la steagul Austriei */}
                 <span className="text-sm text-[#1a1a1a]">{user.phone_number || "—"}</span>
               </div>
               <p className="text-xs text-[#1a1a1a] mt-1">
-                Avocații cu care faceți programări vor folosi acest număr dacă vor avea nevoie să vă contacteze.
+                Anwälte, bei denen Sie Termine buchen, werden diese Nummer verwenden, falls sie Sie kontaktieren müssen.
               </p>
             </div>
             <button
               onClick={() => setEditingPhone(true)}
               className="text-sm text-blue-600 hover:text-blue-800 hover:underline sm:ml-4 shrink-0 self-start"
             >
-              Editați
+              Bearbeiten
             </button>
           </div>
         ) : (
           <div className="py-5 border-b border-gray-200">
             <div className="flex flex-col sm:flex-row sm:items-start gap-4">
-              <span className="text-sm font-medium text-[#1a1a1a] sm:w-44 shrink-0 pt-6">Număr de telefon</span>
+              <span className="text-sm font-medium text-[#1a1a1a] sm:w-44 shrink-0 pt-6">Telefonnummer</span>
               <div className="flex-1">
                 <div className="flex items-end gap-3">
                   <div className="flex-1">
@@ -268,7 +268,7 @@ export default function ProfilePage() {
                       onClick={handlePhoneCancel}
                       className="text-sm text-blue-600 hover:text-blue-800 hover:underline whitespace-nowrap"
                     >
-                      Anulează
+                      Abbrechen
                     </button>
                   </div>
                 </div>
