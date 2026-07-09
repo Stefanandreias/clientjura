@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Loader2, ChevronRight, CalendarX } from 'lucide-react';
+import { Loader2, ChevronRight, CalendarX, AlertCircle } from 'lucide-react';
 import { getLawyerAvailability, isTimeSlotBooked } from '@/lib/services/lawyers/availability';
 
 interface Offering {
@@ -106,7 +106,10 @@ export default function MobileBookingWidget({
   
   const [displaySlots, setDisplaySlots] = useState<{time: string, isBooked: boolean, originalSlot?: AvailabilitySlot}[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  
+  // Netzwerk-/Serverfehler bleibt lokal im Widget (kein globaler Toast) und wird
+  // inline angezeigt, getrennt vom normalen "keine Slots"-Zustand.
+  const [hasAvailabilityError, setHasAvailabilityError] = useState(false);
+
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -118,6 +121,7 @@ export default function MobileBookingWidget({
       setIsLoading(true);
       setSelectedSlot(null);
       setDisplaySlots([]);
+      setHasAvailabilityError(false);
 
       try {
         const data = await getLawyerAvailability(lawyerId, currentDay.fullDate);
@@ -186,6 +190,7 @@ export default function MobileBookingWidget({
       } catch (error: any) {
         if (!isMounted) return;
         console.error("Error fetching slots:", error);
+        setHasAvailabilityError(true);
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -292,6 +297,14 @@ export default function MobileBookingWidget({
               <Loader2 className="w-7 h-7 animate-spin text-blue-600" />
               <span className="text-sm text-gray-400">Wird geladen...</span>
             </div>
+          </div>
+        ) : hasAvailabilityError ? (
+          <div className="flex flex-col items-center justify-center py-16 bg-gray-50 rounded-2xl px-4 text-center">
+            <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-3">
+              <AlertCircle className="w-6 h-6 text-gray-400" />
+            </div>
+            <p className="text-sm font-medium text-placeholder">Verfügbarkeit konnte nicht geladen werden</p>
+            <p className="text-xs text-placeholder mt-1">Bitte versuchen Sie es später erneut</p>
           </div>
         ) : displaySlots.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 bg-gray-50 rounded-2xl">

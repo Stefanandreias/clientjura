@@ -57,7 +57,7 @@ export default function LawyerCarouselClient({
       </header>
 
       <Carousel
-        className="w-full md:p-4"
+        className="w-full px-4 md:p-4"
         opts={{
           align: "start",
           slidesToScroll: 1,
@@ -65,7 +65,9 @@ export default function LawyerCarouselClient({
         aria-label="Empfohlene Anwälte Karussell"
       >
         <div className="bg-white">
-          <CarouselContent className="-ml-4 px-4 md:px-0">
+          {/* Gutter lives on the Carousel root (px-4 / md:p-4), NOT on this
+              embla track — padding on the transformed track offsets slide 0. */}
+          <CarouselContent className="-ml-4">
             {lawyers.map((lawyer) => {
               const specializationText =
                 lawyer.categories.visible.length > 0

@@ -1,0 +1,12 @@
+diff --git a/node_modules/castable-video/castable-utils.js b/node_modules/castable-video/castable-utils.js
+index 67cd305..0641453 100644
+--- a/node_modules/castable-video/castable-utils.js
++++ b/node_modules/castable-video/castable-utils.js
+@@ -48,6 +48,7 @@ export function requiresCastFramework() {
+ }
+ 
+ export function loadCastFramework() {
++    return; /* patched: Cast/Chromecast disabled */
+   const sdkUrl = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+   if (globalThis.chrome?.cast || document.querySelector(`script[src="${sdkUrl}"]`)) return;
+ 

@@ -1,22 +1,14 @@
 // components/home/BlogSection.tsx
 import Image from 'next/image';
+import Link from 'next/link';
 import { Badge } from "@/components/ui/badge";
 import { articleService } from "@/lib/services/blog/articleService";
 // 1. IMPORTĂM INTERFAȚA PENTRU A REZOLVA EROAREA TYPESCRIPT
-import { Article } from "@/lib/services/blog/types"; 
+import { Article } from "@/lib/services/blog/types";
 
 const BlogSection = async () => {
   // 2. APELĂM FUNCȚIA PENTRU ARTICOLE FEATURED (CEA FĂRĂ CACHE)
   const articles = await articleService.getFeaturedArticles();
-  
-  const BLOG_URL = "https://news.juravia.at";
-
-  const vendorUrlMap: Record<string, string> = {
-    'Lawyer': 'anwaelte',
-    'Notary': 'notari',
-    'Accountant': 'contabili',
-    'Translator': 'traducatori'
-  };
 
   const ImagePlaceholder = () => (
     <div className="absolute inset-0 bg-slate-100 flex items-center justify-center">
@@ -44,15 +36,13 @@ const BlogSection = async () => {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-10">
           {/* 3. ADĂUGĂM TIPUL EXPLICIT (article: Article) */}
           {articles.map((article: Article) => {
-            const vendorSlug = vendorUrlMap[article.vendor_type_name] || 'articole';
-            const fullArticleUrl = `${BLOG_URL}/${vendorSlug}/${article.slug}`;
-            
+            // Internal article page on this site (no more news.juravia.at).
+            const fullArticleUrl = `/rechtstipps/${article.slug}`;
+
             return (
               <article key={article.id} className="group">
-                <a 
+                <Link
                   href={fullArticleUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="block space-y-3"
                 >
                   {/* CONTAINER IMAGINE STABIL */}
@@ -116,7 +106,7 @@ const BlogSection = async () => {
                       {article.title}
                     </h3>
                   </div>
-                </a>
+                </Link>
               </article>
             );
           })}
@@ -124,17 +114,15 @@ const BlogSection = async () => {
 
         {/* Link Vezi Toate - Jos Stânga */}
         <div className="mt-4 flex justify-start">
-          <a 
-            href={BLOG_URL}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href="/rechtstipps"
             className="text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline transition-all flex items-center gap-1"
           >
             Alle Artikel ansehen
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
-          </a>
+          </Link>
         </div>
 
       </div>

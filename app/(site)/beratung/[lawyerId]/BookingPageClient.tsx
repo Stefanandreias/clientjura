@@ -1,10 +1,7 @@
 // app/(site)/programare/[lawyerId]/page.tsx
 import { notFound, redirect } from 'next/navigation';
-import { Inter } from 'next/font/google';
 import BookingFlowClient from '../../rechtsanwaelte/components/booking/BookingFlowClient';
 import { getPublicLawyerProfileRSC } from '@/lib/services/lawyers';
-
-const inter = Inter({ subsets: ['latin'] });
 
 type PageProps = {
   params: Promise<{
@@ -65,7 +62,7 @@ export default async function BookingPage({ params, searchParams }: PageProps) {
   };
 
   return (
-    <div className={`min-h-screen bg-white ${inter.className}`}>
+    <div className="min-h-screen bg-white">
       <main className="container mx-auto px-4 py-8 md:py-20 max-w-6xl">
         <BookingFlowClient 
           lawyer={lawyer}

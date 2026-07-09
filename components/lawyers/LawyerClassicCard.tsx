@@ -26,6 +26,14 @@ function optimizeCloudinaryUrl(url: string, width: number = 800): string {
   }
 }
 
+/** Fallback avatar shown when a lawyer has no usable image (public/assets/). */
+const PLACEHOLDER_IMAGE = "/assets/placeholder.png";
+
+/** Only a non-empty string is safe to hand to next/image as `src`. */
+function isUsableImageSrc(url: unknown): url is string {
+  return typeof url === "string" && url.trim().length > 0;
+}
+
 type LawyerClassicCardProps = {
   lawyer: LawyerCardUI;
   isOnline?: boolean;
@@ -38,8 +46,12 @@ export function LawyerClassicCard({
   isOnline = false,
   badge,
 }: LawyerClassicCardProps) {
+  // Defensive: lawyer data may be incomplete — never let a missing field crash
+  // or break the card. Layout/markup below is unchanged.
+  const displayName = lawyer.name?.trim() || "Rechtsanwält:in";
+
   const specializationText =
-    lawyer.categories.visible.length > 0
+    lawyer.categories?.visible?.length
       ? lawyer.categories.visible[0]
       : "juristische Dienstleistungen";
 
@@ -54,12 +66,22 @@ export function LawyerClassicCard({
   const badgeNode =
     badge ?? (lawyer.isNewToJuravia ? <NewToJuraviaBadge /> : null);
 
+  // Validate the avatar up-front; fall back to the placeholder on load error so
+  // next/image never receives an invalid src and never shows a broken image.
+  const initialImageSrc = isUsableImageSrc(lawyer.imageUrl)
+    ? optimizeCloudinaryUrl(lawyer.imageUrl, 800)
+    : PLACEHOLDER_IMAGE;
+  const [imageSrc, setImageSrc] = React.useState(initialImageSrc);
+  React.useEffect(() => {
+    setImageSrc(initialImageSrc);
+  }, [initialImageSrc]);
+
   return (
     <Card className="flex flex-col h-full py-0 rounded-xl shadow-lg hover:shadow-md transition-shadow">
       <div className="relative w-full aspect-4/3 overflow-hidden rounded-t-xl bg-gray-100 shrink-0">
         <Image
-          src={optimizeCloudinaryUrl(lawyer.imageUrl, 800)}
-          alt={`Anwalt ${lawyer.name} - spezialisiert auf ${specializationText}`}
+          src={imageSrc}
+          alt={`Anwalt ${displayName} - spezialisiert auf ${specializationText}`}
           fill
           className="object-cover"
           sizes="(max-width: 640px) 280px, (max-width: 768px) 320px, (max-width: 1024px) 280px, (max-width: 1280px) 240px, 220px"
@@ -67,6 +89,9 @@ export function LawyerClassicCard({
           quality={90}
           placeholder="blur"
           blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjMwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iNDAwIiBoZWlnaHQ9IjMwMCIgZmlsbD0iI2YzZjRmNiIvPjwvc3ZnPg=="
+          onError={() => {
+            if (imageSrc !== PLACEHOLDER_IMAGE) setImageSrc(PLACEHOLDER_IMAGE);
+          }}
         />
 
         {isOnline && (
@@ -75,11 +100,11 @@ export function LawyerClassicCard({
           </div>
         )}
 
-        <FavoriteButton lawyerId={lawyer.id} lawyerName={lawyer.name} />
+        <FavoriteButton lawyerId={lawyer.id} lawyerName={displayName} />
       </div>
 
       <CardContent className="flex-1 p-3 md:p-3 grid grid-rows-[auto_auto_1fr_auto] gap-0">
-        <header className="flex flex-col mb-0.5">
+        <header className="flex flex-col min-w-0 mb-0.5">
           <div className="mb-4 flex justify-between items-center gap-2">
             <ReviewStars
               rating={hasRating ? (effectiveRatingRaw as number) : 0}
@@ -88,9 +113,16 @@ export function LawyerClassicCard({
             {badgeNode}
           </div>
 
-          <div className="flex gap-2 items-center">
-            <h3 className="truncate text-base md:text-base font-semibold text-fg">
-              {lawyer.name}
+          {/* Single line: min-w-0 on the flex parent + min-w-0 truncate on the
+              title means a long name shrinks to one ellipsised line instead of
+              widening the header (which would push the badge/price out of the
+              card). The verified icon stays shrink-0 so it's never clipped. */}
+          <div className="flex items-center gap-2 min-w-0">
+            <h3
+              title={displayName}
+              className="min-w-0 truncate whitespace-nowrap text-base font-semibold text-fg"
+            >
+              {displayName}
             </h3>
             {lawyer.isVerified && (
               <svg
@@ -100,6 +132,7 @@ export function LawyerClassicCard({
                 viewBox="0 0 84 84"
                 aria-label="Verifizierter Anwalt"
                 role="img"
+                className="shrink-0"
               >
                 <path d="m50.4.47c1.79-.97,4.02-.37,5.08,1.36l4.99,8.17,9.57.24c2.03.05,3.67,1.69,3.72,3.72l.24,9.57,8.17,4.99c1.74,1.06,2.34,3.3,1.36,5.08l-4.58,8.4,4.58,8.4c.97,1.79.37,4.02-1.36,5.08l-8.17,4.99-.24,9.57c-.05,2.03-1.69,3.67-3.72,3.72l-9.57.24-4.99,8.17c-1.06,1.74-3.3,2.34-5.08,1.36l-8.4-4.58-8.4,4.58c-1.79.97-4.02.37-5.08-1.36l-4.99-8.17-9.57-.24c-2.03-.05-3.67-1.69-3.72-3.72l-.24-9.57-8.17-4.99c-1.74-1.06-2.34-3.3-1.36-5.08l4.58-8.4L.47,33.6c-.97-1.79-.37-4.02,1.36-5.08l8.17-4.99.24-9.57c.05-2.03,1.69-3.67,3.72-3.72l9.57-.24L28.51,1.83c1.06-1.74,3.3-2.34,5.08-1.36l8.4,4.58L50.4.47Zm9.31,34.92c1.62-1.35,1.84-3.76.49-5.38-1.35-1.62-3.76-1.84-5.38-.49l-.26.21c-6.64,5.54-12.84,11.59-18.52,18.1l-6.62-6.62c-1.49-1.49-3.91-1.49-5.4,0-1.49,1.49-1.49,3.91,0,5.4l9.55,9.55c.76.76,1.8,1.16,2.87,1.11,1.07-.05,2.07-.55,2.76-1.37l.21-.26c6.06-7.27,12.77-13.98,20.04-20.04l.26-.21Z" />
               </svg>

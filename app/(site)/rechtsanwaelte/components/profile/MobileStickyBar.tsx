@@ -3,13 +3,13 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
+import { ContactLawyerButton } from "../contact/ContactLawyerButton";
 
 interface MobileStickyBarProps {
-  phone: string;
   onBookingClick: () => void;
 }
 
-export default function MobileStickyBar({ phone, onBookingClick }: MobileStickyBarProps) {
+export default function MobileStickyBar({ onBookingClick }: MobileStickyBarProps) {
   const [isVisible, setIsVisible] = useState(true);
   const lastScrollY = useRef(0);
   const scrollUpDistance = useRef(0);
@@ -45,17 +45,10 @@ export default function MobileStickyBar({ phone, onBookingClick }: MobileStickyB
       transition={{ duration: 0.2, ease: "easeOut" }}
       className="fixed bottom-2 left-1/2 -translate-x-1/2 w-96 max-w-[calc(100vw-2rem)] bg-white/70 backdrop-blur-xl border border-white/30 rounded-full p-3 md:hidden z-50 flex gap-3 items-center shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
     >
-      {/* Buton Telefon */}
-      <a href={`tel:${phone}`} className="shrink-0">
-        <Button
-          variant="outline"
-          size="icon"
-          className="w-12 h-12 rounded-full border-white/50 text-gray-700 bg-white/60 hover:bg-white/80 shadow-sm backdrop-blur-sm"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="50" viewBox="0 0 24 24"><path d="m14.662 23.038.012.007c2.46 1.566 5.71 1.21 7.792-.873l.774-.774a2.596 2.596 0 0 0 0-3.669l-3.26-3.26a2.596 2.596 0 0 0-3.67 0 1.093 1.093 0 0 1-1.546.002l-.001-.001-5.219-5.22a1.096 1.096 0 0 1 0-1.548 2.593 2.593 0 0 0 .002-3.666q0-.002-.002-.003L6.284.77a2.596 2.596 0 0 0-3.669 0l-.774.774A6.285 6.285 0 0 0 .982 9.36L1 9.386a50.7 50.7 0 0 0 13.62 13.625zm.798-1.27A49.2 49.2 0 0 1 2.244 8.55l-.005-.008a4.78 4.78 0 0 1 .662-5.938l.774-.774a1.096 1.096 0 0 1 1.549 0l3.26 3.264v.002a1.09 1.09 0 0 1 0 1.545 2.596 2.596 0 0 0 0 3.67l5.218 5.22.002.001a2.593 2.593 0 0 0 3.667-.002 1.096 1.096 0 0 1 1.548 0l3.26 3.26c.428.427.428 1.12 0 1.548l-.773.774a4.78 4.78 0 0 1-5.951.652l-.037-.022z"/>
-          </svg>
-        </Button>
-      </a>
+      {/* Buton Nachricht senden (înlocuiește butonul de telefon) */}
+      <div className="shrink-0">
+        <ContactLawyerButton variant="mobileCircle" />
+      </div>
 
       {/* Buton Rezervă */}
       <Button 

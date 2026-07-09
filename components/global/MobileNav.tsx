@@ -122,11 +122,11 @@ export default function MobileNav({ open, onClose }: MobileNavProps) {
                   icon={<PrivacyIcon />}
                   onClick={onClose} 
                 />
-                <MobileExternalItem 
-                  href="https://news.juravia.at" 
-                  label="Rechtliche Artikel" 
+                <MobileItem
+                  href="/rechtstipps"
+                  label="Rechtliche Artikel"
                   icon={<ArticleIcon />}
-                  onClick={onClose} 
+                  onClick={onClose}
                 />
               </nav>
 
@@ -191,38 +191,6 @@ function MobileItem({
       </div>
       <ChevronRightIcon className="h-5 w-5 text-gray-400" />
     </Link>
-  );
-}
-
-function MobileExternalItem({ 
-  href, 
-  label, 
-  icon, 
-  onClick 
-}: { 
-  href: string; 
-  label: string; 
-  icon: React.ReactNode; 
-  onClick: () => void 
-}) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={onClick}
-      className="flex items-center justify-between px-3 py-4 rounded-lg hover:bg-gray-100 transition-colors group"
-    >
-      <div className="flex items-center gap-3">
-        <span className="text-gray-500 group-hover:text-[#094f41] transition-colors flex items-center justify-center">
-          {icon}
-        </span>
-        <span className="text-[15px] font-medium text-gray-800 group-hover:text-gray-900">{label}</span>
-      </div>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4 text-gray-400 shrink-0">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-      </svg>
-    </a>
   );
 }
 

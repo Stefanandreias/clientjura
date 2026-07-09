@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatPlainDate } from '@/lib/services/lawyers/vienna-time';
+import AppointmentDocumentsSection from '@/components/appointments/AppointmentDocumentsSection';
 
 export default function ConfirmationPage() {
   const searchParams = useSearchParams();
@@ -23,6 +24,7 @@ export default function ConfirmationPage() {
   const date = searchParams.get('date');
   const time = searchParams.get('time');
   const paymentIntent = searchParams.get('payment_intent');
+  const appointmentId = searchParams.get('appointment_id');
 
   useEffect(() => {
     // Simulate loading/verification
@@ -138,6 +140,14 @@ export default function ConfirmationPage() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Optional documents upload — the appointment already exists,
+                      so files are attached to it (never uploaded before creation). */}
+                  {appointmentId && (
+                    <div className="col-span-2">
+                      <AppointmentDocumentsSection appointmentId={appointmentId} />
+                    </div>
+                  )}
 
                   {/* Payment Info if Online */}
                   {isOnline && paymentIntent && (

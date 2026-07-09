@@ -211,6 +211,30 @@ export type PublicVendorServiceCategory = {
   services: PublicVendorService[];
 };
 
+export type PublicProfileVideoSource = "youtube" | "vimeo" | "mux";
+
+/**
+ * Raw public video item as returned by the lawyer profile API
+ * (VendorVideoPublicSerializer). The API already filters to publicly displayable
+ * videos (active + ready) and orders them by sort_order.
+ */
+export type PublicProfileVideo = {
+  id: UUID;
+  source_type: PublicProfileVideoSource;
+  title: string;
+  description: string | null;
+  external_video_id: string | null;
+  mux_playback_id: string | null;
+  duration_seconds: number | null;
+  embed_url: string | null;
+  playback_url: string | null;
+  thumbnail_url: string | null;
+  custom_thumbnail_url: string | null;
+  effective_thumbnail: string | null;
+  thumbnail: string | null;
+  sort_order: number;
+};
+
 export type PublicLawyerProfile = PublicLawyerCard & {
   bio: string | null;
   website: string | null;
@@ -228,6 +252,8 @@ export type PublicLawyerProfile = PublicLawyerCard & {
   media: PublicVendorMedia[];
   certificates: PublicVendorCertificate[];
   service_categories: PublicVendorServiceCategory[];
+  /** Public profile videos (optional — older responses may omit the field). */
+  videos?: PublicProfileVideo[];
 };
 
 // ============================================

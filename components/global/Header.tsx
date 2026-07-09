@@ -104,6 +104,17 @@ const Header: React.FC = () => {
 
             {/* Right cluster */}
             <div className="flex items-center gap-3 sm:gap-5">
+              {/* Rechtliche Artikel (desktop text link) + separator */}
+              <div className="hidden lg:flex items-center gap-4">
+                <Link
+                  href="/rechtstipps"
+                  className="text-[15px] font-semibold tracking-tight text-white/90 transition-colors hover:text-white"
+                >
+                  Rechtliche Artikel
+                </Link>
+                <span aria-hidden="true" className="h-5 w-px bg-white/25" />
+              </div>
+
               {/* Help Link */}
               <Link
                 href="/help"

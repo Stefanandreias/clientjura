@@ -106,8 +106,7 @@ export default function MobileBookingSheetWrapper({
 
   return (
     <>
-      <MobileStickyBar 
-        phone={lawyer.phone || ""}
+      <MobileStickyBar
         onBookingClick={handleOpenBooking}
       />
 

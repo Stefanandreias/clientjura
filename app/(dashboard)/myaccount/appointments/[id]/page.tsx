@@ -8,18 +8,13 @@ import {
   Loader2, AlertOctagon, LucideIcon, Tag
 } from 'lucide-react';
 import Link from 'next/link';
-import { Inter } from 'next/font/google';
 import useSWR, { useSWRConfig } from 'swr';
 import { getAppointmentDetail } from '@/lib/services/lawyers/appointment';
 import { formatViennaDate, formatViennaTime } from '@/lib/services/lawyers/vienna-time';
 import CancelAppointmentModal from './components/CancelAppointmentModal';
 import RescheduleAppointmentModal from './components/RescheduleAppointmentModal';
-import AppointmentJoinButton from './components/AppointmentJoinButton'; 
-
-const inter = Inter({ 
-  subsets: ['latin'],
-  display: 'swap',
-});
+import AppointmentJoinButton from './components/AppointmentJoinButton';
+import AppointmentDocumentsSection from '@/components/appointments/AppointmentDocumentsSection';
 
 // --- HELPER FUNCTIONS & CONFIGS ---
 
@@ -125,7 +120,7 @@ export default function AppointmentDetailsPage({ params }: PageProps) {
 
   if (isLoading) {
     return (
-      <div className={`min-h-screen bg-gray-50 flex items-center justify-center ${inter.className}`}>
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-4" />
           <p className="text-sm text-gray-600">Details werden geladen …</p>
@@ -136,7 +131,7 @@ export default function AppointmentDetailsPage({ params }: PageProps) {
 
   if (error || (!isLoading && !appointment)) {
     return (
-      <div className={`min-h-screen bg-gray-50 flex items-center justify-center ${inter.className}`}>
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <XCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
           <h2 className="text-xl font-bold text-gray-900 mb-2">Fehler</h2>
@@ -158,12 +153,22 @@ export default function AppointmentDetailsPage({ params }: PageProps) {
   // Calcule pentru afișarea voucherului
   const hasDiscount = appointment!.voucher_code && parseFloat(appointment!.discount_amount || '0') > 0;
   // Dacă backend-ul nu trimite base_price, îl deducem matematic
-  const basePrice = hasDiscount 
+  const basePrice = hasDiscount
     ? (appointment!.base_price ? parseFloat(appointment!.base_price) : parseFloat(appointment!.total_price || '0') + parseFloat(appointment!.discount_amount || '0'))
     : parseFloat(appointment!.total_price || '0');
 
+  // Zahlungsstatus NICHT aus funds_status ableiten: funds_status ist schon bei der
+  // Erstellung "escrow" (PaymentIntent erstellt, aber NOCH NICHT erfolgreich) und
+  // wechselt erst beim Abschluss zu "available" — er kippt NICHT bei erfolgreicher
+  // Zahlung. Das echte Signal ist der Terminstatus: der payment_intent.succeeded-
+  // Webhook setzt status -> CONFIRMED (später COMPLETED/RESCHEDULED). Bei "pending"
+  // (unbezahlt) oder "cancelled" gilt die Zahlung als nicht bestätigt -> "-".
+  const isPaymentConfirmed = ['confirmed', 'completed', 'rescheduled'].includes(
+    appointment!.status
+  );
+
   return (
-    <div className={`min-h-screen bg-gray-50 ${inter.className}`}>
+    <div className="min-h-screen bg-gray-50">
       
       {/* Compact Header */}
       <div className="bg-white border-b border-gray-200">
@@ -267,6 +272,14 @@ export default function AppointmentDetailsPage({ params }: PageProps) {
               </div>
             </div>
 
+            {/* Azure appointment documents — list existing + add/download/delete. */}
+            {appointmentId && (
+              <AppointmentDocumentsSection
+                appointmentId={appointmentId}
+                title="Dokumente"
+              />
+            )}
+
             {/* Payment Info */}
             <div className="bg-white rounded-lg border border-gray-200 p-5">
               <h2 className="text-base font-semibold text-text-primary mb-4">Zahlungsdetails</h2>
@@ -283,18 +296,12 @@ export default function AppointmentDetailsPage({ params }: PageProps) {
                     <span className="px-2 py-0.5 rounded text-xs font-semibold bg-teal-100 text-teal-700">
                       Kostenlos
                     </span>
+                  ) : isPaymentConfirmed ? (
+                    <span className="px-2 py-0.5 rounded text-xs font-semibold bg-green-100 text-green-700">
+                      Bezahlt
+                    </span>
                   ) : (
-                    <>
-                      {['escrow', 'available'].includes(appointment!.funds_status) ? (
-                        <span className="px-2 py-0.5 rounded text-xs font-semibold bg-green-100 text-green-700">
-                          Bezahlt
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-700">
-                          Ausstehend
-                        </span>
-                      )}
-                    </>
+                    <span className="text-sm font-semibold text-placeholder">-</span>
                   )}
                 </div>
 

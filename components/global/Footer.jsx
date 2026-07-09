@@ -117,6 +117,7 @@ const Footer = () => {
                     ) : (
                       <Link
                         href={link.href}
+                        prefetch={false}
                         className="text-sm font-normal text-text-primary hover:underline transition-colors"
                       >
                         {link.name}

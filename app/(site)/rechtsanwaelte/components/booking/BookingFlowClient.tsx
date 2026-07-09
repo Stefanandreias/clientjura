@@ -340,11 +340,13 @@ export default function BookingFlowClient({ lawyer, bookingDetails }: ClientProp
         // Clear state on success
         clearState();
         
-        // Redirect to success
+        // Redirect to success. Pass appointment_id so the confirmation page can
+        // offer the optional post-booking documents upload (Azure attachments).
         const params = new URLSearchParams({
             date: selectedDate,
             time: selectedTime,
-            type: 'physical'
+            type: 'physical',
+            appointment_id: response.appointment.id,
         });
         router.push(`/beratung/bestaetigung?${params.toString()}`);
         

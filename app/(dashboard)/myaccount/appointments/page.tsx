@@ -4,7 +4,6 @@ import { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Inter } from 'next/font/google';
 import useSWR from 'swr';
 import { 
   Clock, MapPin, Video, ArrowUpRight, CheckCircle2,
@@ -12,8 +11,6 @@ import {
 } from 'lucide-react';
 import { getClientAppointments } from '@/lib/services/lawyers/appointment';
 import { formatViennaDate, formatViennaTime } from '@/lib/services/lawyers/vienna-time';
-
-const inter = Inter({ subsets: ['latin'], display: 'swap' });
 
 // --- INTERFEȚE ---
 interface Appointment {
@@ -116,14 +113,14 @@ export default function ProgramariPage() {
 
   if (authLoading || (isLoading && !appointments.length)) {
     return (
-      <div className={`min-h-[60vh] flex items-center justify-center bg-slate-50/50 ${inter.className}`}>
+      <div className="min-h-[60vh] flex items-center justify-center bg-slate-50/50">
         <div className="w-12 h-12 rounded-full border-4 border-violet-100 border-t-violet-500 animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className={`min-h-screen bg-slate-50/50 text-slate-700 pb-20 ${inter.className}`}>
+    <div className="min-h-screen bg-slate-50/50 text-slate-700 pb-20">
       
       {/* Header */}
       <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-12 md:pt-0 pb-8">

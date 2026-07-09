@@ -1,7 +1,6 @@
 // app/(site)/anwalt/[slug]/page.tsx
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
-import { Inter } from "next/font/google";
 
 // ✅ Imports updated: components stay in /rechtsanwaelte/components/
 import ProfilHeader from "../../rechtsanwaelte/components/profile/ProfilHeader";
@@ -9,6 +8,8 @@ import { AboutSection } from "../../rechtsanwaelte/components/profile/AboutSecti
 import ServicesFeesSection from "../../rechtsanwaelte/components/profile/ServicesFeesSection";
 import { ReviewsSection } from "../../rechtsanwaelte/components/profile/ReviewSection";
 import CertificatesSection from "../../rechtsanwaelte/components/profile/CertificatesSection";
+import VideoSection from "../../rechtsanwaelte/components/profile/VideoSection";
+import { normalizeProfileVideos } from "@/lib/services/lawyers/videoProfileService";
 import BookingWidget from "../../rechtsanwaelte/components/profile/BookingWidget";
 import MobileBookingSheetWrapper from "../../rechtsanwaelte/components/profile/MobileBookingSheetWrapper";
 import { ViewTracker } from "../../rechtsanwaelte/components/ViewTracker";
@@ -18,11 +19,6 @@ import type { PublicLawyerProfile } from "@/lib/services/lawyers/types";
 import PublicProfileTracker from "@/components/global/PublicProfileTracker";
 import { getPublicReviews } from "@/lib/review";
 import type { ReviewPublicItem } from "@/lib/review";
-
-const inter = Inter({
-  subsets: ["latin"],
-  display: "swap",
-});
 
 // ✅ Centralized constants — single source of truth
 const SITE_URL = "https://juravia.at";
@@ -323,6 +319,10 @@ export default async function LawyerProfilePage({ params }: PageProps) {
 
   const jsonLd = generateLawyerJsonLd(lawyer, slug);
 
+  // Public profile videos come embedded in the lawyer profile response (already
+  // filtered to active + ready by the API); normalize + cap to 3 for display.
+  const videos = normalizeProfileVideos(lawyer.videos);
+
   return (
     <>
       <PublicProfileTracker vendorSlug={slug} />
@@ -332,10 +332,15 @@ export default async function LawyerProfilePage({ params }: PageProps) {
       />
 
       <div
-        className={`max-w-7xl mx-auto p-4 md:py-20 md:px-14 text-[#222222] ${inter.className}`}
+        className="max-w-7xl mx-auto p-4 md:py-20 md:px-14 text-[#222222]"
       >
         <div className="grid grid-cols-1 lg:grid-cols-[70fr_25fr] gap-6 lg:gap-16 relative items-start">
-          <div className="space-y-10">
+          {/* min-w-0: a grid item defaults to min-width:auto and won't shrink
+              below its content's intrinsic width. Without this, the Video
+              carousel's horizontal content forces this column (and the page)
+              wider. min-w-0 lets the column stay at its track size so the
+              carousel scrolls internally instead of overflowing the page. */}
+          <div className="space-y-10 min-w-0">
             <ProfilHeader
               lawyer_id={lawyer.lawyer_id}
               slug={lawyer.slug || slug}
@@ -358,6 +363,9 @@ export default async function LawyerProfilePage({ params }: PageProps) {
               <AboutSection bio={lawyer.bio} />
             </div>
 
+            {/* Public profile videos from the API (normalized, max 3). */}
+            <VideoSection videos={videos} />
+
             <div className="space-y-4">
               <h2 className="text-xl font-bold text-text-primary">
                 Juristische Dienstleistungen
@@ -378,28 +386,10 @@ export default async function LawyerProfilePage({ params }: PageProps) {
           </div>
 
           <div className="hidden lg:block relative h-full">
-            <BookingWidget lawyerId={lawyer.lawyer_id} />
-
-            <div className="mt-6 flex justify-center">
-              <button
-                type="button"
-                className="flex items-center gap-2 text-xs text-gray-400 hover:text-gray-600 hover:underline transition-colors"
-              >
-                <svg
-                  className="w-3 h-3"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                  aria-hidden="true"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M3 6a3 3 0 013-3h10a1 1 0 01.8 1.6L14.25 8l2.55 3.4A1 1 0 0116 13H6a1 1 0 00-1 1v3a1 1 0 11-2 0V6z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                Dieses Profil melden
-              </button>
-            </div>
+            <BookingWidget
+              lawyerId={lawyer.lawyer_id}
+              className="lg:sticky lg:top-4"
+            />
           </div>
         </div>
         <MobileBookingSheetWrapper lawyer={lawyer} />

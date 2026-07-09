@@ -18,7 +18,7 @@ export default function FilterShowcase() {
       transition={{ duration: 0.6, ease: [0.21, 0.47, 0.32, 0.98] }}
     >
       {/* glow subtil în spate */}
-      <div className="absolute -inset-6 -z-10 rounded-[2.5rem] bg-gradient-to-tr from-header/10 via-transparent to-success/10 blur-2xl" />
+      <div className="absolute -inset-6 -z-10 rounded-[2.5rem] bg-linear-to-tr from-header/10 via-transparent to-success/10 blur-2xl" />
 
       {/* aspect-ratio fix (631:499) → fără CLS; proporțiile naturale păstrate */}
       {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -27,7 +27,6 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="de-AT" className={`light ${inter.variable} ${geistMono.variable}`}>
-      {/* inter.className forțează aplicarea Inter peste tot */}
       <body className={`${inter.className} bg-white text-text-primary antialiased`}>
         <Providers>{children}</Providers>
         <Toaster position="top-right" />

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { ChevronLeft, ChevronRight, Loader2, CalendarX, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, CalendarX, ShieldCheck, AlertCircle } from 'lucide-react';
 import { getLawyerAvailability, isTimeSlotBooked } from '@/lib/services/lawyers/availability';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
@@ -102,7 +102,11 @@ export default function BookingWidget({ lawyerId, className = '', pricePerSessio
   const [displaySlots, setDisplaySlots] = useState<{time: string, isBooked: boolean, originalSlot?: AvailabilitySlot}[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlot | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  
+  // Fehler beim Laden der Verfügbarkeit bleibt LOKAL im Widget (kein globaler
+  // Toast). Unterscheidet einen Netzwerk-/Serverfehler vom normalen Fall
+  // "keine Slots" (Nimmt keine Termine an).
+  const [hasAvailabilityError, setHasAvailabilityError] = useState(false);
+
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   // --- FETCH & GENERATE LOGIC (UPDATED) ---
@@ -115,6 +119,7 @@ export default function BookingWidget({ lawyerId, className = '', pricePerSessio
       setIsLoading(true);
       setSelectedSlot(null);
       setDisplaySlots([]);
+      setHasAvailabilityError(false);
 
       try {
         // NEW: Fetch availability with booked appointments
@@ -190,7 +195,10 @@ export default function BookingWidget({ lawyerId, className = '', pricePerSessio
       } catch (error: any) {
         if (!isMounted) return;
         console.error("Error fetching slots:", error);
-        toast.error('Verfügbarkeit konnte nicht geladen werden');
+        // Kein globaler Toast: der Fehler wird inline im Slot-Bereich angezeigt,
+        // damit der Besucher auf der öffentlichen Profilseite nicht durch eine
+        // globale Fehlermeldung unterbrochen wird.
+        setHasAvailabilityError(true);
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -246,7 +254,16 @@ export default function BookingWidget({ lawyerId, className = '', pricePerSessio
                         {pricePerSession ? `${pricePerSession} EUR` : 'Termin'}
                     </div>
                     <div className="flex items-center gap-1.5 mt-1.5">
-                        {displaySlots.length > 0 ? (
+                        {hasAvailabilityError ? (
+                          <>
+                            <span className="relative flex h-2 w-2">
+                              <span className="relative inline-flex rounded-full h-2 w-2 bg-gray-400"></span>
+                            </span>
+                            <span className="text-xs font-semibold text-gray-500 tracking-tight">
+                                Zurzeit nicht abrufbar
+                            </span>
+                          </>
+                        ) : displaySlots.length > 0 ? (
                           <>
                             <span className="relative flex h-2 w-2">
                               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
@@ -320,7 +337,15 @@ export default function BookingWidget({ lawyerId, className = '', pricePerSessio
                     </div>
                 )}
 
-                {!isLoading && displaySlots.length === 0 && (
+                {!isLoading && hasAvailabilityError && (
+                <div className="flex flex-col items-center justify-center h-full text-gray-500 py-6 px-3 text-center">
+                    <AlertCircle className="w-8 h-8 mb-2 text-gray-300" />
+                    <p className="text-xs font-medium">Verfügbarkeit konnte nicht geladen werden.</p>
+                    <p className="text-[10px] opacity-70 mt-0.5">Bitte versuchen Sie es später erneut.</p>
+                </div>
+                )}
+
+                {!isLoading && !hasAvailabilityError && displaySlots.length === 0 && (
                 <div className="flex flex-col items-center justify-center h-full text-gray-400 py-6">
                     <CalendarX className="w-8 h-8 mb-2 opacity-30" />
                     <p className="text-xs font-medium">Nicht verfügbar</p>

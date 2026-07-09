@@ -8,6 +8,13 @@ import { AddressLink } from "./AddressLink";
 import { ShareModal } from "./ShareModal";
 import { FavoriteButton } from "@/components/favorites/FavoriteButton";
 import { PhoneRevealButton } from "../ui/PhoneRevealButton";
+import { ContactLawyerButton } from "../contact/ContactLawyerButton";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+  TooltipProvider,
+} from "@/components/ui/tooltip";
 
 // ============================================
 // PROPS TYPE
@@ -33,6 +40,12 @@ export interface ProfilHeaderProps {
 // CONSTANTS
 // ============================================
 const MAX_VISIBLE_CATEGORIES = 3;
+const PROFILE_PLACEHOLDER = "/assets/placeholder.png";
+
+function optimizeProfileImage(url: string): string {
+  if (!url.includes("cloudinary.com")) return url;
+  return url.replace("/upload/", "/upload/c_fill,g_auto,w_900,q_85,f_auto/");
+}
 const DEFAULT_LANGUAGE_ICON = "/assets/flags/default.png";
 
 // ============================================
@@ -67,18 +80,16 @@ export default function ProfilHeader({
       
       {/* 1. AVATAR SECTION */}
       <div className="relative shrink-0 w-full md:w-47.5">
-        <div className="w-full aspect-video md:aspect-190/211 rounded-xl overflow-hidden shadow-sm border border-gray-200 bg-gray-50 relative">
-          {avatar_url && (
-            <Image
-              src={avatar_url}
-              alt={business_name}
-              fill
-              className="object-cover"
-              style={{ objectPosition: "top" }}
-              priority
-              sizes="(max-width: 768px) 100vw, 190px"
-            />
-          )}
+        <div className="w-full aspect-[4/3] md:aspect-[190/211] rounded-xl overflow-hidden shadow-sm border border-gray-200 bg-gray-50 relative">
+          <Image
+            src={optimizeProfileImage(avatar_url ?? PROFILE_PLACEHOLDER)}
+            alt={`Profilbild von ${business_name}`}
+            fill
+            className="object-cover"
+            style={{ objectPosition: "top" }}
+            priority
+            sizes="(max-width: 768px) calc(100vw - 32px), 190px"
+          />
         </div>
         
         {/* Online Badge - Real-time via Pusher */}
@@ -120,16 +131,19 @@ export default function ProfilHeader({
             
             {/* MOBILE: Share */}
             <ShareModal lawyer={{ business_name, avatar_url, address, slug }}>
-              <button 
-                className="md:hidden p-2 rounded-full hover:bg-gray-100 transition-colors border border-transparent"
+              <button
+                className="md:hidden p-2 rounded-full hover:bg-gray-100 transition-colors border border-transparent text-[#006ce4]"
                 aria-label="Distribuie"
               >
-                <svg 
-                  viewBox="0 0 32 32" 
-                  xmlns="http://www.w3.org/2000/svg" 
-                  className="w-5 h-5 fill-none stroke-current stroke-2 text-[#222]"
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  width="20"
+                  height="20"
+                  fill="currentColor"
+                  aria-hidden="true"
                 >
-                  <path d="m27 18v9c0 1.1046-.8954 2-2 2h-18c-1.10457 0-2-.8954-2-2v-9m11-15v21m-10-11 9.2929-9.29289c.3905-.39053 1.0237-.39053 1.4142 0l9.2929 9.29289" />
+                  <path d="M8.25 11.25a3 3 0 1 1-6 0 3 3 0 0 1 6 0m1.5 0a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0m12-5.25a3 3 0 1 1-6 0 3 3 0 0 1 6 0m1.5 0a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0m-1.5 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0m1.5 0a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0M9.018 10.59l6.508-2.531a.75.75 0 0 0-.544-1.398L8.474 9.192a.75.75 0 1 0 .544 1.398m-.748 3.009 6.79 3.395a.75.75 0 1 0 .67-1.342l-6.79-3.395a.75.75 0 1 0-.67 1.342" />
                 </svg>
               </button>
             </ShareModal>
@@ -141,19 +155,33 @@ export default function ProfilHeader({
               variant="profile-mobile" 
             />
 
-            {/* DESKTOP: Share */}
-            {/* DESKTOP: Share */}
+            {/* DESKTOP: Share — icon-only 48×48 */}
             <ShareModal lawyer={{ business_name, avatar_url, address, slug }}>
-              <button className="hidden md:inline-flex items-center gap-2 h-9 px-3 rounded-full hover:bg-gray-100 cursor-pointer transition-colors text-sm font-medium text-[#222]">
-                <svg 
-                  viewBox="0 0 32 32" 
-                  xmlns="http://www.w3.org/2000/svg" 
-                  className="h-4 w-4 fill-none stroke-current stroke-2 text-[#222]"
-                >
-                  <path d="m27 18v9c0 1.1046-.8954 2-2 2h-18c-1.10457 0-2-.8954-2-2v-9m11-15v21m-10-11 9.2929-9.29289c.3905-.39053 1.0237-.39053 1.4142 0l9.2929 9.29289" />
-                </svg>
-                Distribuie
-              </button>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Diesen Anwalt teilen"
+                      className="hidden md:flex h-12 w-12 items-center justify-center rounded-[4px] bg-transparent px-3 py-2 align-middle text-[#006ce4] cursor-pointer transition-colors hover:bg-[#f5f5f5]"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        width="20"
+                        height="20"
+                        fill="currentColor"
+                        aria-hidden="true"
+                      >
+                        <path d="M8.25 11.25a3 3 0 1 1-6 0 3 3 0 0 1 6 0m1.5 0a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0m12-5.25a3 3 0 1 1-6 0 3 3 0 0 1 6 0m1.5 0a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0m-1.5 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0m1.5 0a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0M9.018 10.59l6.508-2.531a.75.75 0 0 0-.544-1.398L8.474 9.192a.75.75 0 1 0 .544 1.398m-.748 3.009 6.79 3.395a.75.75 0 1 0 .67-1.342l-6.79-3.395a.75.75 0 1 0-.67 1.342" />
+                      </svg>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent className="bg-black text-white text-[14px] px-2 py-1">
+                    Diesen Anwalt teilen
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             </ShareModal>
 
             {/* DESKTOP: Favorite */}
@@ -253,12 +281,25 @@ export default function ProfilHeader({
             </div>
           )}
 
-          {/* Phone (hidden on mobile) */}
-          <PhoneRevealButton 
-            lawyerId={lawyer_id}   // Folosește direct prop-ul primit
-            phone={phone}          // Folosește direct prop-ul primit
-            className="hidden md:flex" 
-          />
+          {/* Phone + Nachricht senden on one row (desktop only; mobile uses the
+              sticky bar). Joined by "oder" with 16px space on each side. */}
+          <div className="flex items-center">
+            {phone && (
+              <>
+                <PhoneRevealButton
+                  lawyerId={lawyer_id}   // Folosește direct prop-ul primit
+                  phone={phone}          // Folosește direct prop-ul primit
+                />
+                <span
+                  aria-hidden="true"
+                  className="hidden md:block mx-4 h-5 w-px bg-[#e5e7eb]"
+                />
+              </>
+            )}
+            <span className="hidden md:contents">
+              <ContactLawyerButton variant="detailRow" />
+            </span>
+          </div>
         </div>
       </div>
     </section>
