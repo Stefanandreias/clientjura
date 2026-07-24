@@ -1,7 +1,8 @@
 // lib/review/review.ts
 
 import { authedRequest } from "@/lib/api/api";
-import { getApiBase, jsonFetch } from "./utils";
+import { getApiBase } from "./utils";
+import { serverPublicJsonFetchUrl } from "@/lib/services/public-api/server-fetch";
 import type {
   ReviewClientItem,
   ReviewPublicItem,
@@ -32,8 +33,11 @@ export async function getPublicReviews(
   }
 
   const url = `${apiBase}${PREFIX}/public/?${qs.toString()}`;
-  return jsonFetch<ReviewPublicItem[]>(url, {
-    next: { revalidate: fetchOptions?.revalidate ?? 300 },
+  return serverPublicJsonFetchUrl<ReviewPublicItem[]>(url, {
+    next: {
+      revalidate: fetchOptions?.revalidate ?? 300,
+      tags: ["public-reviews"],
+    },
   });
 }
 

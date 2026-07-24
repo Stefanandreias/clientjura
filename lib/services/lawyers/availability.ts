@@ -1,6 +1,7 @@
-import { getApiBase, jsonFetch } from "./utilis";
+import { jsonFetch } from "./utilis";
 import { getViennaOffsetISO } from "./vienna-time";
 import type { UUID } from "./types";
+import { toSitePublicApiUrl } from "@/lib/services/public-api/site-url";
 
 /**
  * Booked appointment structure from backend
@@ -53,9 +54,9 @@ export async function getLawyerAvailability(
   lawyerId: UUID,
   date: string // Format: YYYY-MM-DD
 ): Promise<AvailabilityWithBookingsResponse> {
-  const base = getApiBase();
-  
-  const url = `${base}/api/public/lawyers/${lawyerId}/availability/?date=${date}`;
+  const url = toSitePublicApiUrl(
+    `/api/public/lawyers/${lawyerId}/availability/?date=${encodeURIComponent(date)}`
+  );
   
   return jsonFetch<AvailabilityWithBookingsResponse>(url, {
     cache: 'no-store',

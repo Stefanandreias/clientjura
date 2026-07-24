@@ -61,6 +61,8 @@ export type PublicLawyerCard = {
   categories: CategoryMini[];
   subcategories: SubcategoryMini[];
   price_from: string | null;
+  /** Lowest active video-consultation price, if the lawyer offers one. */
+  online_price_from: string | null;
   highlight_service: HighlightService;
   has_services?: boolean;
 
@@ -89,6 +91,8 @@ export type LawyerSearchParams = {
   experience?: string;
   languages?: string[];
   ids?: string[];
+  online_price_min?: number;
+  online_price_max?: number;
 
   // ✅ NEW
   rating?: Array<number | string>; // ex: [4,5]
@@ -119,6 +123,18 @@ export type RatingWithCount = {
   lawyer_count: number;
 };
 
+export type OnlinePriceHistogramBucket = {
+  from: number;
+  to: number;
+  count: number;
+};
+
+export type OnlinePriceStats = {
+  min: number;
+  max: number;
+  histogram: OnlinePriceHistogramBucket[];
+};
+
 export type FilterStats = {
   languages: LanguageWithCount[];
   categories: CategoryWithCount[];
@@ -128,6 +144,8 @@ export type FilterStats = {
 
   // ✅ NEW (din backend: filter_stats.ratings)
   ratings?: RatingWithCount[];
+  /** Price range and distribution for active online (video) consultations. */
+  online_price?: OnlinePriceStats | null;
 };
 
 export type Paginated<T> = {
@@ -190,17 +208,51 @@ export type PublicVendorCertificate = {
 
 export type PublicVendorService = {
   id: UUID;
+  catalog_service_key: string | null;
   name: string;
   description: string | null;
   tags: string | null;
-  price: string;
+  price: string | null;
+  pricing_type:
+    | "fixed"
+    | "from"
+    | "hourly"
+    | "range"
+    | "percentage"
+    | "ratg_ahk"
+    | "on_request";
+  currency: string;
+  percentage_rate: string | null;
+  percentage_basis: string | null;
+  minimum_amount: string | null;
+  maximum_amount: string | null;
+  price_note: string;
+  pricing: {
+    type: PublicVendorService["pricing_type"];
+    currency: string;
+    amount: string | null;
+    percentage_rate: string | null;
+    percentage_basis: string | null;
+    minimum_amount: string | null;
+    maximum_amount: string | null;
+    note: string;
+  };
   image: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
-  category: string;
 };
 
+export type PublicVendorServiceGroup = {
+  /** Stable backend catalogue domain key. */
+  key: string;
+  label: string;
+  /** Icon key from the backend catalogue; the public UI maps it to Lucide. */
+  icon: string;
+  services: PublicVendorService[];
+};
+
+/** @deprecated Legacy response shape retained while old profile clients roll out. */
 export type PublicVendorServiceCategory = {
   id: UUID;
   name: string;
@@ -251,7 +303,12 @@ export type PublicLawyerProfile = PublicLawyerCard & {
   can_receive_payments: boolean;
   media: PublicVendorMedia[];
   certificates: PublicVendorCertificate[];
-  service_categories: PublicVendorServiceCategory[];
+  /** Flat, active services — preserved for backwards-compatible consumers. */
+  services: PublicVendorService[];
+  /** Preferred public profile representation, grouped by backend catalogue domain. */
+  service_groups: PublicVendorServiceGroup[];
+  /** @deprecated Legacy profile clients may still rely on this field. */
+  service_categories?: PublicVendorServiceCategory[];
   /** Public profile videos (optional — older responses may omit the field). */
   videos?: PublicProfileVideo[];
 };

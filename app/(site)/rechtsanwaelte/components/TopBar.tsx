@@ -4,8 +4,9 @@
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import type { PublicCategory } from "@/lib/services/lawyers/types";
-import { buildListUrl } from "@/lib/url/build-list-url";
+import { buildListUrl, parseListSort } from "@/lib/url/build-list-url";
 import { parseFilterSegmentsWithRegion } from "@/lib/url/parse-filters";
+import { CommissionNoticeBanner } from "./CommissionNoticeBanner";
 
 type TopBarProps = {
   title: string;
@@ -15,6 +16,9 @@ type TopBarProps = {
   categories?: PublicCategory[];
   /** Cities list — needed to resolve city slug from path */
   cities?: string[];
+  /** Client-side listing controller. Falls back to Next navigation elsewhere. */
+  onNavigate?: (url: string) => void;
+  isLoading?: boolean;
 };
 
 export function TopBar({
@@ -23,12 +27,26 @@ export function TopBar({
   city,
   categories = [],
   cities = [],
+  onNavigate,
+  isLoading = false,
 }: TopBarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const navigate = useCallback(
+    (url: string) => {
+      if (onNavigate) {
+        onNavigate(url);
+        return;
+      }
+
+      router.push(url, { scroll: false });
+    },
+    [onNavigate, router]
+  );
 
   // ─── Parse PATH state (city + active category) ───
   const taxonomyForParse = useMemo(
@@ -62,7 +80,6 @@ export function TopBar({
     () => searchParams.getAll("rating").slice().sort((a, b) => Number(b) - Number(a)),
     [searchParams]
   );
-
   const getRatingLabel = useCallback(
     (stars: string): string => (stars === "1" ? "1 Stern" : `${stars} Sterne`),
     []
@@ -109,9 +126,9 @@ export function TopBar({
       const qs = params.toString();
       const url = qs ? `${pathname}?${qs}` : pathname;
 
-      router.push(url, { scroll: false });
+      navigate(url);
     },
-    [searchParams, pathname, router]
+    [searchParams, pathname, navigate]
   );
 
   // ─── Sort (query) ───
@@ -149,11 +166,13 @@ export function TopBar({
         ? searchParams.getAll("languages")
         : searchParams.get("languages")?.split(",").filter(Boolean),
       experience: searchParams.get("experience") || undefined,
-      sort: (searchParams.get("sort") as any) || undefined,
+      onlinePriceMin: searchParams.get("online_price_min") || undefined,
+      onlinePriceMax: searchParams.get("online_price_max") || undefined,
+      sort: parseListSort(searchParams.get("sort")),
     });
 
-    router.push(url, { scroll: false });
-  }, [pathState.regionSlug, pathState.city, searchParams, router]);
+    navigate(url);
+  }, [pathState.regionSlug, pathState.city, searchParams, navigate]);
 
   // ─── Remove experience (query) ───
   const handleRemoveExperience = useCallback(() => {
@@ -199,7 +218,10 @@ export function TopBar({
   }, [pathState.categorySlug, categories]);
 
   return (
-    <div className="hidden lg:block bg-white mb-4">
+    <div
+      className={`hidden lg:block bg-white mb-4 ${isLoading ? "pointer-events-none" : ""}`}
+      aria-busy={isLoading}
+    >
       <div className="mb-2">
         <h1 className="text-xl font-bold text-fg">{displayTitle}</h1>
       </div>
@@ -335,6 +357,8 @@ export function TopBar({
           </button>
         ))}
       </div>
+
+      <CommissionNoticeBanner />
     </div>
   );
 }

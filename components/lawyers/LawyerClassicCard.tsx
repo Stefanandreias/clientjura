@@ -39,12 +39,20 @@ type LawyerClassicCardProps = {
   isOnline?: boolean;
   /** Badge personalizat (ex: <TopRatedBadge/>). Are prioritate față de badge-ul „Neu”. */
   badge?: React.ReactNode;
+  /** Eticheta pentru consultația video. Implicit „Bietet Videoberatung an”;
+      caruselele cu carduri înguste (ex: TopCity) o pot scurta ca să nu wrap-uiască. */
+  videoConsultationLabel?: string;
+  cardClassName?: string;
+  titleClassName?: string;
 };
 
 export function LawyerClassicCard({
   lawyer,
   isOnline = false,
   badge,
+  videoConsultationLabel = "Bietet Videoberatung an",
+  cardClassName,
+  titleClassName,
 }: LawyerClassicCardProps) {
   // Defensive: lawyer data may be incomplete — never let a missing field crash
   // or break the card. Layout/markup below is unchanged.
@@ -77,7 +85,9 @@ export function LawyerClassicCard({
   }, [initialImageSrc]);
 
   return (
-    <Card className="flex flex-col h-full py-0 rounded-xl shadow-lg hover:shadow-md transition-shadow">
+    <Card
+      className={`flex flex-col h-full py-0 rounded-xl shadow-lg hover:shadow-md transition-shadow ${cardClassName ?? ""}`}
+    >
       <div className="relative w-full aspect-4/3 overflow-hidden rounded-t-xl bg-gray-100 shrink-0">
         <Image
           src={imageSrc}
@@ -120,7 +130,7 @@ export function LawyerClassicCard({
           <div className="flex items-center gap-2 min-w-0">
             <h3
               title={displayName}
-              className="min-w-0 truncate whitespace-nowrap text-base font-semibold text-fg"
+              className={`min-w-0 truncate whitespace-nowrap ${titleClassName ?? "text-base"} font-semibold text-fg`}
             >
               {displayName}
             </h3>
@@ -191,7 +201,7 @@ export function LawyerClassicCard({
                     </clipPath>
                   </defs>
                 </svg>
-                <p>Bietet Videoberatung an</p>
+                <p>{videoConsultationLabel}</p>
               </div>
             )}
           </div>

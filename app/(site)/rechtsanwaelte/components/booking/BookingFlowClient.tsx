@@ -260,13 +260,12 @@ export default function BookingFlowClient({ lawyer, bookingDetails }: ClientProp
   useEffect(() => {
     const fetchOfferingTypes = async () => {
       try {
-        const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, '');
         const token = TokenStorage.getAccessToken();
         const headers: HeadersInit = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
         const response = await fetch(
-          `${apiBase}/api/public/offerings/${bookingDetails.offeringId}/offering-types/`,
+          `/api/site/public/offerings/${bookingDetails.offeringId}/offering-types/`,
           { method: 'GET', headers: headers }
         );
         

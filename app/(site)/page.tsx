@@ -5,6 +5,7 @@ import CategoriesSection from "@/components/home/CategoriesSection";
 import RegionCarousel from "@/components/home/RegionCarousel.server";
 import BlogSection from '@/components/home/BlogSection';
 import PromoTop from "@/components/home/PromoTop";
+import JuraviaAssistant from "@/components/home/JuraviaAssistant";
 
 export const metadata: Metadata = {
   title: "Rechtsanwalt finden in Österreich | Anwaltsbewertungen | Juravia",
@@ -71,6 +72,7 @@ export default function Home() {
         <CardCarousel />
         <BlogSection />
       </main>
+      <JuraviaAssistant />
     </div>
   );
 }

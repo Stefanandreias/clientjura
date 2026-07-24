@@ -41,32 +41,32 @@ export default function TopCityLawyersCarousel({
 
   if (!lawyers?.length) return null;
 
-  const showNavigation = lawyers.length > 6;
+  const showNavigation = lawyers.length > 4;
 
   return (
     <section
       className="w-full bg-white pb-4"
       aria-labelledby="top-city-lawyers-heading"
     >
-      <header className="px-4 pb-3 md:pb-0">
-        <h2
-          id="top-city-lawyers-heading"
-          className="text-xl md:text-xl font-bold text-fg"
-        >
-          Top-bewertete Rechtsanwälte in {cityLabel}
-        </h2>
-        <p className="text-text-secondary text-sm mt-1">
-          Geprüfte Rechtsanwälte mit verifizierten Bewertungen in {cityLabel}.
-        </p>
-      </header>
-
       <Carousel
-        className="w-full md:p-4"
+        className="w-full md:pb-4"
         opts={{ align: "start", slidesToScroll: 1 }}
         aria-label={`Karussell der top-bewerteten Anwälte in ${cityLabel}`}
       >
-        <div className="bg-white">
-          <CarouselContent className="-ml-4 px-4 md:px-0">
+        <div className="bg-white p-4 border border-[#e7e7e7] rounded-none md:rounded-[8px]">
+          <header className="mb-4">
+            <h2
+              id="top-city-lawyers-heading"
+              className="text-base font-bold text-fg"
+            >
+              Top-bewertete Rechtsanwälte in {cityLabel}
+            </h2>
+            <p className="text-text-secondary text-sm mt-1">
+              Basierend auf verifizierten Bewertungen und deren Anzahl.
+            </p>
+          </header>
+
+          <CarouselContent className="-ml-4">
             {lawyers.map((lawyer) => {
               const specializationText =
                 lawyer.categories.visible.length > 0
@@ -76,7 +76,10 @@ export default function TopCityLawyersCarousel({
               return (
                 <CarouselItem
                   key={lawyer.id}
-                  className="pl-4 basis-[57%] sm:basis-1/2 lg:basis-1/6"
+                  // Mobile: ~1.75 cards visible (1 + 3/4 of the next) via basis-[57%].
+                  // Desktop (lg): each card is 183.46px wide; the item carries the
+                  // 16px inter-card gap via `pl-4`, so basis = 183.46 + 16 = 199.46px.
+                  className="pl-4 basis-[57%] lg:basis-[199.46px]"
                 >
                   <article className="h-full">
                     <Link
@@ -89,6 +92,9 @@ export default function TopCityLawyersCarousel({
                         lawyer={lawyer}
                         isOnline={isLawyerOnline(lawyer.id)}
                         badge={<TopRatedBadge />}
+                        videoConsultationLabel="Bietet Videoberatung"
+                        cardClassName="bg-[#f5f5f5] border-[#868686]"
+                        titleClassName="text-sm"
                       />
                     </Link>
                   </article>

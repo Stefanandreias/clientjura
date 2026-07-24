@@ -3,9 +3,10 @@
 
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useTransition, useMemo, useState, useCallback } from "react";
-import type { PublicCategory } from "@/lib/services/lawyers/types";
-import { buildListUrl } from "@/lib/url/build-list-url";
+import type { OnlinePriceStats, PublicCategory } from "@/lib/services/lawyers/types";
+import { buildListUrl, parseListSort } from "@/lib/url/build-list-url";
 import { parseFilterSegmentsWithRegion } from "@/lib/url/parse-filters";
+import { PriceSlider } from "./PriceSlider";
 
 // Backend types
 interface Language {
@@ -39,11 +40,16 @@ interface FilterStats {
   experience: ExperienceRange[];
   ratings?: RatingStat[];
   cities?: string[];
+  online_price?: OnlinePriceStats | null;
 }
 
 interface FilterSidebarProps {
   filterStats?: FilterStats;
   categories?: PublicCategory[];
+  /** Client-side listing controller. Falls back to Next navigation elsewhere. */
+  onNavigate?: (url: string) => void;
+  /** Keeps controls stable while the result grid loads the next response. */
+  isLoading?: boolean;
 }
 
 const AVAILABLE_EXPERIENCE = [
@@ -63,12 +69,47 @@ const AVAILABLE_REVIEWS = [
 
 const CATEGORIES_VISIBLE_LIMIT = 6;
 
-export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarProps) {
+function parseOnlinePriceParam(value: string | null): number | undefined {
+  if (value === null || value.trim() === "") return undefined;
+
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
+export function FilterSidebar({
+  filterStats,
+  categories = [],
+  onNavigate,
+  isLoading = false,
+}: FilterSidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
   const [isCategoriesExpanded, setIsCategoriesExpanded] = useState(false);
+  const onlinePrice = filterStats?.online_price ?? null;
+  const selectedOnlinePriceMin = useMemo(
+    () => parseOnlinePriceParam(searchParams.get("online_price_min")),
+    [searchParams]
+  );
+  const selectedOnlinePriceMax = useMemo(
+    () => parseOnlinePriceParam(searchParams.get("online_price_max")),
+    [searchParams]
+  );
+
+  const navigate = useCallback(
+    (url: string) => {
+      if (onNavigate) {
+        onNavigate(url);
+        return;
+      }
+
+      startTransition(() => {
+        router.push(url, { scroll: false });
+      });
+    },
+    [onNavigate, router]
+  );
 
   // ✅ Build a minimal taxonomy + cities for parsing the current URL state
   const taxonomyForParse = useMemo(
@@ -85,7 +126,7 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
     [categories]
   );
 
-  const cities = filterStats?.cities ?? [];
+  const cities = useMemo(() => filterStats?.cities ?? [], [filterStats?.cities]);
 
   // ✅ Parse current path to extract city + active category from URL
   const currentState = useMemo(() => {
@@ -127,14 +168,14 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
           ? searchParams.getAll("languages")
           : searchParams.get("languages")?.split(",").filter(Boolean),
         experience: searchParams.get("experience") || undefined,
-        sort: (searchParams.get("sort") as any) || undefined,
+        onlinePriceMin: searchParams.get("online_price_min") || undefined,
+        onlinePriceMax: searchParams.get("online_price_max") || undefined,
+        sort: parseListSort(searchParams.get("sort")),
       });
 
-      startTransition(() => {
-        router.push(url, { scroll: false });
-      });
+      navigate(url);
     },
-    [currentState.regionSlug, currentState.city, currentState.categorySlug, searchParams, router]
+    [currentState.regionSlug, currentState.city, currentState.categorySlug, searchParams, navigate]
   );
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -151,11 +192,9 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
       const qs = params.toString();
       const url = qs ? `${pathname}?${qs}` : pathname;
 
-      startTransition(() => {
-        router.push(url, { scroll: false });
-      });
+      navigate(url);
     },
-    [searchParams, pathname, router]
+    [searchParams, pathname, navigate]
   );
 
   const handleLanguageToggle = useCallback(
@@ -198,6 +237,21 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
       });
     },
     [updateQuery]
+  );
+
+  const handleOnlinePriceCommit = useCallback(
+    (min: number, max: number) => {
+      if (!onlinePrice) return;
+
+      updateQuery((params) => {
+        if (min <= onlinePrice.min) params.delete("online_price_min");
+        else params.set("online_price_min", String(min));
+
+        if (max >= onlinePrice.max) params.delete("online_price_max");
+        else params.set("online_price_max", String(max));
+      });
+    },
+    [onlinePrice, updateQuery]
   );
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -254,10 +308,19 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
         </div>
 
         <div
-          className={`transition-opacity duration-200 ${
-            isPending ? "opacity-50 pointer-events-none" : "opacity-100"
-          }`}
+          aria-busy={isPending || isLoading}
+          className={isPending || isLoading ? "pointer-events-none" : undefined}
         >
+          {onlinePrice && (
+            <PriceSlider
+              key={`${onlinePrice.min}-${onlinePrice.max}-${selectedOnlinePriceMin ?? ""}-${selectedOnlinePriceMax ?? ""}`}
+              price={onlinePrice}
+              selectedMin={selectedOnlinePriceMin}
+              selectedMax={selectedOnlinePriceMax}
+              onValueCommit={handleOnlinePriceCommit}
+            />
+          )}
+
           {/* Languages */}
           {availableLanguages.length > 0 && (
             <div className="p-3 border-b border-border-light">
@@ -343,13 +406,9 @@ export function FilterSidebar({ filterStats, categories = [] }: FilterSidebarPro
 
           {/* Reviews */}
           <div className="p-3 border-b border-border-light">
-            <label className="block text-sm font-semibold text-text-primary mb-1">
+            <label className="block text-sm font-semibold text-text-primary mb-3">
               Bewertungen
             </label>
-            <p className="text-[12px] text-gray-600 mb-3">
-              Nach durchschnittlicher Bewertungsnote filtern.
-            </p>
-
             <div className="space-y-3">
               {AVAILABLE_REVIEWS.map((r) => {
                 const isSelected = searchParams.getAll("rating").includes(String(r.stars));

@@ -1,30 +1,28 @@
-// app/(site)/anwaelte/[slug]/not-found.tsx
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "404 Seite nicht gefunden - Juravia",
+};
 
 export default function LawyerNotFound() {
   return (
-    <div className="max-w-277.5 mx-auto px-4 py-24">
-      <div className="text-center">
-        <div className="mb-8">
-          <h1 className="text-6xl font-bold text-gray-900 mb-4">404</h1>
-          <h2 className="text-2xl font-semibold text-gray-700 mb-2">
-            Der Anwalt wurde nicht gefunden
-          </h2>
-          <p className="text-gray-600">
-            Es tut uns leid, aber der Anwalt, den Sie suchen, existiert nicht oder wurde entfernt.
-          </p>
-        </div>
-
+    <main className="flex min-h-[calc(100dvh-4rem)] items-center justify-center bg-white px-4 py-12 sm:px-6">
+      <section className="flex w-full max-w-xl flex-col items-center text-center">
+        <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.03em] text-text-primary">
+          Dieser Anwalt wurde nicht gefunden.
+        </h1>
+        <p className="mt-4 max-w-lg text-base leading-6 text-[#484848]">
+          Das Profil existiert nicht mehr oder der Link ist nicht korrekt.
+        </p>
         <Link
-          href="/rechtsanwaelte"
-          className="inline-flex items-center gap-2 px-6 py-3 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+          href="/"
+          className="mt-8 text-[14px] underline-offset-2 transition-colors hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-404-link focus-visible:ring-offset-2"
+          style={{ color: "#008489" }}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-          </svg>
-          Zurück zur Anwaltliste
+          Zur Startseite
         </Link>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 }

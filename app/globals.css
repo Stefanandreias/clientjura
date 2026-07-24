@@ -67,6 +67,9 @@ input[type="search"]::-webkit-search-decoration {
   /* ─── Animations ────────────────────────────────────────────────────────── */
   --animate-accordion-down: accordion-down 0.35s ease-out;
   --animate-accordion-up: accordion-up 0.25s ease-in;
+  --animate-collapsible-down: collapsible-down 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-collapsible-up: collapsible-up 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-busy-indicator: busy-indicator-grow 1.6s infinite cubic-bezier(0.32, 0.06, 0.85, 1.11);
 
   /* ✅ Professional shimmer — smooth, breathing pause between cycles */
   --animate-shimmer: shimmer 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
@@ -117,6 +120,9 @@ input[type="search"]::-webkit-search-decoration {
   /* Form Inputs */
   --color-input-bg: #f7f7f7;
   --color-focus: #006ce4;
+  --color-busy-indicator: #0064D9;
+  --color-green: #00852f;
+  --color-404-link: #008489;
 
   /* Status & Accents */
   --color-error: #d4111e;
@@ -206,6 +212,29 @@ input[type="search"]::-webkit-search-decoration {
 /* ✅ Shimmer — smooth professional skeleton loading
    - 60% animation cycle, 40% pause = breathing rhythm
    - cubic-bezier easing eliminates jerky motion */
+/* Radix Collapsible uses its own measured content-height custom property. */
+@keyframes collapsible-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes collapsible-up {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
 @keyframes shimmer {
   0% {
     transform: translateX(-100%);
@@ -218,11 +247,26 @@ input[type="search"]::-webkit-search-decoration {
   }
 }
 
+/* UI5 BusyIndicator: three staggered dots with a cascading growth flow. */
+@keyframes busy-indicator-grow {
+  0%,
+  50%,
+  100% {
+    transform: scale(0.5);
+  }
+  25% {
+    transform: scale(1);
+  }
+}
+
 /* ✅ Accessibility: respect user's motion preference (Google ranking factor) */
 @media (prefers-reduced-motion: reduce) {
   .animate-shimmer,
   .animate-accordion-down,
-  .animate-accordion-up {
+  .animate-accordion-up,
+  .animate-collapsible-down,
+  .animate-collapsible-up,
+  .animate-busy-indicator {
     animation: none !important;
   }
 }
@@ -447,6 +491,18 @@ input[type="search"]::-webkit-search-decoration {
   .juravia-tab-transition {
     transition: 0.12s cubic-bezier(0.2, 0, 0.4, 0.8);
     transition-property: border-color, background-color;
+  }
+
+  .juravia-slider-thumb-transition {
+    transition: 0.12s cubic-bezier(0.2, 0, 0.4, 0.8);
+    transition-property: transform, box-shadow;
+  }
+
+  /* Results-page notice banner close button — Booking-style scale affordance
+     using the shared 0.12s easing. Scoped + opt-in. */
+  .juravia-banner-close-transition {
+    transition: 0.12s cubic-bezier(0.2, 0, 0.4, 0.8);
+    transition-property: transform;
   }
 
   /* Hide scrollbar — cross-browser */

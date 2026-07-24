@@ -1,6 +1,7 @@
 // app/(site)/anwalt/[slug]/page.tsx
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
+import Link from "next/link";
 
 // ✅ Imports updated: components stay in /rechtsanwaelte/components/
 import ProfilHeader from "../../rechtsanwaelte/components/profile/ProfilHeader";
@@ -44,9 +45,7 @@ function extractCityFromAddress(address: string | null): string | null {
 // HELPER: Parse tags string into array
 // ============================================
 function parseAllTags(lawyer: PublicLawyerProfile): string[] {
-  const tags = lawyer.service_categories
-    .flatMap((cat) => cat.services)
-    .filter((service) => service.is_active)
+  const tags = (lawyer.services ?? [])
     .flatMap((service) =>
       service.tags ? service.tags.split(",").map((t: string) => t.trim()) : []
     )
@@ -107,42 +106,16 @@ function generateSeoTitle(lawyer: PublicLawyerProfile, city: string | null): str
 }
 
 // ============================================
-// HELPER: Generate SEO Description (150-160 chars)
-// ✅ Predictable template — does NOT use lawyer.bio (user content varies wildly)
+// HELPER: Generate SEO Description
+// Uses the same profile subject as the title: lawyer, location and primary field.
 // ============================================
 function generateSeoDescription(lawyer: PublicLawyerProfile, city: string | null): string {
-  const cleanName = cleanBusinessName(lawyer.business_name);
-  const categories = lawyer.categories.slice(0, 3).map((c) => c.title);
-  const isVerified = lawyer.kyc_status === "verified" || lawyer.legal_verified;
-  const hasOnline = lawyer.has_services;
+  const name = cleanBusinessName(lawyer.business_name) || lawyer.business_name;
+  const mainCategory = lawyer.categories[0]?.title;
+  const location = city ? ` in ${city}` : "";
+  const specialization = mainCategory ? ` für ${mainCategory}` : "";
 
-  // Opening: clear CTA + lawyer name + location
-  let desc = city
-    ? `Termin bei Anwalt ${cleanName} in ${city} buchen.`
-    : `Termin bei Anwalt ${cleanName} buchen.`;
-
-  // Specializations
-  if (categories.length > 0) {
-    desc += ` Spezialisiert auf ${categories.join(", ")}.`;
-  }
-
-  // Trust signals at end
-  const signals: string[] = [];
-  if (isVerified) signals.push("Verifiziert");
-  if (hasOnline) signals.push("Online-Beratung");
-
-  if (signals.length > 0) {
-    desc += ` ✓ ${signals.join(" ✓ ")}`;
-  }
-
-  // Smart truncation at sentence boundary (160 char hard limit)
-  if (desc.length > 160) {
-    const truncated = desc.slice(0, 157);
-    const lastSentence = truncated.lastIndexOf(".");
-    desc = lastSentence > 100 ? truncated.slice(0, lastSentence + 1) : truncated + "...";
-  }
-
-  return desc;
+  return `Anwalt ${name}${location}${specialization}. Profil, Erfahrung, Bewertungen und Kontakt auf Juravia.`;
 }
 
 // ============================================
@@ -188,21 +161,17 @@ function generateLawyerJsonLd(lawyer: PublicLawyerProfile, slug: string) {
       ? {
           "@type": "OfferCatalog",
           name: "Juristische Dienstleistungen",
-          itemListElement: lawyer.service_categories.flatMap((cat) =>
-            cat.services
-              .filter((service) => service.is_active)
-              .map((service) => ({
-                "@type": "Offer",
-                itemOffered: {
-                  "@type": "Service",
-                  name: service.name,
-                  description: service.description || undefined,
-                  keywords: service.tags || undefined,
-                },
-                price: service.price,
-                priceCurrency: "EUR",
-              }))
-          ),
+          itemListElement: (lawyer.services ?? []).map((service) => ({
+            "@type": "Offer",
+            itemOffered: {
+              "@type": "Service",
+              name: service.name,
+              description: service.description || undefined,
+              keywords: service.tags || undefined,
+            },
+            price: service.price || undefined,
+            priceCurrency: service.currency,
+          })),
         }
       : undefined,
     knowsAbout: [...lawyer.categories.map((c) => c.title), ...allTags],
@@ -217,6 +186,36 @@ function generateLawyerJsonLd(lawyer: PublicLawyerProfile, slug: string) {
           name: lawyer.bar_association,
         }
       : undefined,
+  };
+}
+
+function generateProfileBreadcrumbJsonLd(lawyer: PublicLawyerProfile, slug: string) {
+  const profileUrl = `${SITE_URL}${PROFILE_PATH}/${slug}`;
+  const profileLabel = cleanBusinessName(lawyer.business_name) || lawyer.business_name;
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Startseite",
+        item: SITE_URL,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Anwälte",
+        item: `${SITE_URL}/rechtsanwaelte`,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: profileLabel,
+        item: profileUrl,
+      },
+    ],
   };
 }
 
@@ -312,16 +311,20 @@ export default async function LawyerProfilePage({ params }: PageProps) {
       getPublicLawyerProfileBySlugRSC(slug),
       getPublicReviews({ lawyer_slug: slug }).catch(() => []),
     ]);
-  } catch (error) {
-    console.error(`[LawyerProfilePage] Failed to fetch lawyer: ${slug}`, error);
+  } catch {
     notFound();
   }
 
   const jsonLd = generateLawyerJsonLd(lawyer, slug);
+  const breadcrumbJsonLd = generateProfileBreadcrumbJsonLd(lawyer, slug);
 
   // Public profile videos come embedded in the lawyer profile response (already
   // filtered to active + ready by the API); normalize + cap to 3 for display.
   const videos = normalizeProfileVideos(lawyer.videos);
+  const hasActiveServices =
+    (lawyer.service_groups ?? []).some((group) =>
+      group.services.some((service) => service.is_active),
+    ) || (lawyer.services ?? []).some((service) => service.is_active);
 
   return (
     <>
@@ -330,10 +333,42 @@ export default async function LawyerProfilePage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
 
       <div
-        className="max-w-7xl mx-auto p-4 md:py-20 md:px-14 text-[#222222]"
+        className="max-w-7xl mx-auto p-4 md:py-10 md:px-14 text-[#222222]"
       >
+        <nav aria-label="Breadcrumbs" className="mb-6 pt-[2px]">
+          <ol className="flex flex-wrap items-center text-xs leading-5">
+            <li className="mr-2">
+              <Link href="/" className="text-focus transition-colors hover:underline">
+                Startseite
+              </Link>
+            </li>
+            <li className="mr-2 text-[#595959]" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" className="mt-[2px]">
+                <path d="M9.91 19.24c.24 0 .47-.09.64-.27l6.06-6.06c.25-.25.39-.59.39-.94s-.12-.69-.36-.94l-6.06-6.06a.909.909 0 0 0-1.3 1.27l.02.02 5.69 5.72-5.72 5.72c-.35.35-.36.91-.02 1.27l.02.02c.17.17.4.27.64.27" fill="currentColor" />
+              </svg>
+            </li>
+            <li className="mr-2">
+              <Link href="/rechtsanwaelte" className="text-focus transition-colors hover:underline">
+                Anwälte
+              </Link>
+            </li>
+            <li className="mr-2 text-[#595959]" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" className="mt-[2px]">
+                <path d="M9.91 19.24c.24 0 .47-.09.64-.27l6.06-6.06c.25-.25.39-.59.39-.94s-.12-.69-.36-.94l-6.06-6.06a.909.909 0 0 0-1.3 1.27l.02.02 5.69 5.72-5.72 5.72c-.35.35-.36.91-.02 1.27l.02.02c.17.17.4.27.64.27" fill="currentColor" />
+              </svg>
+            </li>
+            <li className="text-[#1a1a1a]" aria-current="page">
+              {cleanBusinessName(lawyer.business_name) || lawyer.business_name}
+            </li>
+          </ol>
+        </nav>
+
         <div className="grid grid-cols-1 lg:grid-cols-[70fr_25fr] gap-6 lg:gap-16 relative items-start">
           {/* min-w-0: a grid item defaults to min-width:auto and won't shrink
               below its content's intrinsic width. Without this, the Video
@@ -358,23 +393,32 @@ export default async function LawyerProfilePage({ params }: PageProps) {
               bar_association={lawyer.bar_association}
             />
             <ViewTracker lawyerId={lawyer.lawyer_id} />
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold text-text-primary">Über mich</h2>
-              <AboutSection bio={lawyer.bio} />
-            </div>
+            {lawyer.bio?.trim() && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-bold text-text-primary">Über mich</h2>
+                <AboutSection bio={lawyer.bio} />
+              </div>
+            )}
 
             {/* Public profile videos from the API (normalized, max 3). */}
-            <VideoSection videos={videos} />
+            {videos.length > 0 && <VideoSection videos={videos} />}
 
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold text-text-primary">
-                Juristische Dienstleistungen
-              </h2>
-              <ServicesFeesSection serviceCategories={lawyer.service_categories} />
-            </div>
-            <div className="space-y-4">
-              <CertificatesSection certificates={lawyer.certificates} />
-            </div>
+            {hasActiveServices && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-bold text-text-primary">
+                  Dienstleistungen und Preise
+                </h2>
+                <ServicesFeesSection
+                  serviceGroups={lawyer.service_groups ?? []}
+                  services={lawyer.services ?? []}
+                />
+              </div>
+            )}
+            {lawyer.certificates.length > 0 && (
+              <div className="space-y-4">
+                <CertificatesSection certificates={lawyer.certificates} />
+              </div>
+            )}
 
             <div className="space-y-4 pb-40">
               <h2 className="text-xl font-bold text-text-primary">Bewertungen</h2>

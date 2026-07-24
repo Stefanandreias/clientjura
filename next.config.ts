@@ -75,7 +75,8 @@ const contentSecurityPolicy = `
     ${apiBaseUrl}
     https://*.mux.com
     https:
-    wss:;
+    wss:
+    ${isDev ? "http: ws:" : ""};
 
   ${isProd ? "upgrade-insecure-requests;" : ""}
 `
@@ -142,12 +143,16 @@ const nextConfig = {
   },
 
   async rewrites() {
-    return [
-      {
-        source: "/api/:path*",
-        destination: `${apiBaseUrl}/api/:path*`,
-      },
-    ];
+    return {
+      // Let Next route handlers (for example /api/site/[...path]) handle
+      // their own requests before the legacy Django API proxy is considered.
+      fallback: [
+        {
+          source: "/api/:path*",
+          destination: `${apiBaseUrl}/api/:path*`,
+        },
+      ],
+    };
   },
 
   // Legacy /news → /rechtstipps. Permanent (308) so SEO consolidates on the

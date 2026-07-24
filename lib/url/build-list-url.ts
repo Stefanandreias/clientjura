@@ -25,11 +25,21 @@ export type BuildListUrlInput = {
   rating?: string[] | number[];
   languages?: string[];
   experience?: string;
+  /** Online-consultation price bounds, mirrored as `online_price_*` in the URL. */
+  onlinePriceMin?: number | string;
+  onlinePriceMax?: number | string;
   sort?: "relevance" | "price_from" | "-price_from";
   page?: number;
   /** Taxonomy needed to resolve IDs → slugs */
   taxonomy?: Pick<PublicTaxonomyResponse, "categories">;
 };
+
+/** Return only supported sort values when preserving an existing list URL. */
+export function parseListSort(value: string | null): BuildListUrlInput["sort"] | undefined {
+  return value === "relevance" || value === "price_from" || value === "-price_from"
+    ? value
+    : undefined;
+}
 
 /**
  * Build a complete URL for the lawyers list page.
@@ -96,6 +106,14 @@ export function buildListUrl(input: BuildListUrlInput): string {
     query.set("experience", input.experience);
   }
 
+  if (input.onlinePriceMin !== undefined && input.onlinePriceMin !== "") {
+    query.set("online_price_min", String(input.onlinePriceMin));
+  }
+
+  if (input.onlinePriceMax !== undefined && input.onlinePriceMax !== "") {
+    query.set("online_price_max", String(input.onlinePriceMax));
+  }
+
   if (input.sort && input.sort !== "relevance") {
     query.set("sort", input.sort);
   }
@@ -119,7 +137,15 @@ export function buildListUrl(input: BuildListUrlInput): string {
  */
 export function clearFilter(
   current: BuildListUrlInput,
-  filterKey: "city" | "category" | "subcategory" | "rating" | "languages" | "experience" | "sort"
+  filterKey:
+    | "city"
+    | "category"
+    | "subcategory"
+    | "rating"
+    | "languages"
+    | "experience"
+    | "online_price"
+    | "sort"
 ): string {
   const next: BuildListUrlInput = { ...current };
 
@@ -146,6 +172,10 @@ export function clearFilter(
       break;
     case "experience":
       next.experience = undefined;
+      break;
+    case "online_price":
+      next.onlinePriceMin = undefined;
+      next.onlinePriceMax = undefined;
       break;
     case "sort":
       next.sort = undefined;

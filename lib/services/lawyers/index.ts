@@ -6,11 +6,17 @@ export { getPublicTaxonomyRSC } from "./taxonomy.ssr";
 export {
   getPublicLawyersRSC,
   buildPublicLawyersUrl,
+  buildPublicLawyersPath,
   getPublicLawyerProfileRSC,
   getNewLawyersRSC,
 } from "./lawyers.ssr";
 export type { NewLawyersMode, NewLawyersResponse } from "./lawyers.ssr";
-export { getFilteredLawyersRSC, buildFilteredLawyersUrl } from "./filters"; // ✅ NEW
+export {
+  getFilteredLawyersRSC,
+  buildFilteredLawyersPath,
+  buildFilteredLawyersUrl,
+  buildSiteFilteredLawyersUrl,
+} from "./filters";
 export { getHomeSearchDataRSC } from "./search.ssr";
 export type { HomeSearchInitData } from "./search.ssr";
 

@@ -1,7 +1,8 @@
 // lib/services/lawyers/top.ssr.ts
 import qs from "query-string";
-import { getApiBase, jsonFetch } from "./utilis";
+import { getApiBase } from "./utilis";
 import type { PublicLawyerCard } from "./types";
+import { serverPublicJsonFetchUrl } from "@/lib/services/public-api/server-fetch";
 
 export type TopLawyerEntry = {
   lawyer_id: string;
@@ -61,7 +62,7 @@ export async function getTopGlobalLawyersRSC(
 ): Promise<TopGlobalResponse> {
   const url = buildTopGlobalUrl(params);
 
-  return jsonFetch<TopGlobalResponse>(url, {
+  return serverPublicJsonFetchUrl<TopGlobalResponse>(url, {
     next: {
       revalidate: 180, // 3 minute (TTL standard carusel homepage)
       tags: ["top-lawyers-global"],
@@ -95,7 +96,7 @@ export async function getTopCityLawyersRSC(
 
   // Backend-ul hidratează ID-urile ranked în carduri publice complete (aceeași
   // formă ca /api/public/lawyers), păstrând ordinea de ranking.
-  return jsonFetch<PublicLawyerCard[]>(url, {
+  return serverPublicJsonFetchUrl<PublicLawyerCard[]>(url, {
     next: {
       revalidate: 180, // 3 minute (TTL standard carusel homepage)
       tags: ["top-lawyers-city"],

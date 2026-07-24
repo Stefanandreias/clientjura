@@ -1,4 +1,4 @@
-// app/(site)/rechtsanwaelte/[[...filters]]/page.tsx
+// app/(results)/rechtsanwaelte/[[...filters]]/page.tsx
 // ✅ Catch-all route with SEO-friendly path-based filters
 // Supported URLs:
 //   /rechtsanwaelte
@@ -23,21 +23,23 @@ import {
   getTopCityLawyersRSC,
   type FilterParams,
 } from "@/lib/services/lawyers";
-import type { PublicTaxonomyResponse, Paginated, PublicLawyerCard, LawyerCardUI } from "@/lib/services/lawyers/types";
+import type { PublicTaxonomyResponse, PublicLawyerCard, LawyerCardUI } from "@/lib/services/lawyers/types";
 
-import { LawyerCard } from "../components/LawyerCard";
-import { LawyerCardSkeleton } from "../components/LawyerCardsSkeleton";
-import { FilterSidebar } from "../components/FilterSideBar";
-import { TopBar } from "../components/TopBar";
-import { Breadcrumbs } from "../components/Breadcrumbs";
+import Header from "@/components/global/Header";
+import Footer from "@/components/global/Footer";
+import { LawyerCard } from "@/app/(site)/rechtsanwaelte/components/LawyerCard";
+import { LawyerListSkeleton } from "@/app/(site)/rechtsanwaelte/components/LawyerCardsSkeleton";
+import { FilterSidebar } from "@/app/(site)/rechtsanwaelte/components/FilterSideBar";
+import { TopBar } from "@/app/(site)/rechtsanwaelte/components/TopBar";
+import { Breadcrumbs } from "@/app/(site)/rechtsanwaelte/components/Breadcrumbs";
 import { buildBreadcrumbs } from "@/lib/breadcrumbs/builder";
-import { MobileFilterBar } from "../components/MobileFilterBar";
-import { ActiveFiltersChips } from "../components/ActiveFiltersChips";
+import { MobileFilterBar } from "@/app/(site)/rechtsanwaelte/components/MobileFilterBar";
+import { ActiveFiltersChips } from "@/app/(site)/rechtsanwaelte/components/ActiveFiltersChips";
+import { LawyerListingClient } from "@/app/(site)/rechtsanwaelte/components/LawyerListingClient";
 import TopCityLawyersCarousel from "@/components/home/TopCityLawyersCarousel";
 import { processLawyersForCarousel } from "@/lib/services/lawyers/utilis";
 
 import { parseFilterSegments, buildFilterPath } from "@/lib/url/parse-filters";
-import { cityToSlug } from "@/lib/slugs/city";
 import { getRegionsRSC, getCitiesRSC } from "@/lib/services/locations/locations.ssr";
 
 // =============================================================================
@@ -125,8 +127,15 @@ type PageProps = {
 /**
  * Parse path segments + query string into structured FilterParams.
  * Path segments handle: city, category, subcategory (primary filters → indexed by Google)
- * Query string handles: rating, languages, experience, sort, page (secondary filters)
+ * Query string handles: rating, languages, experience, online price, sort, page (secondary filters)
  */
+function parseOnlinePriceParam(value: string | string[] | undefined): number | undefined {
+  if (typeof value !== "string" || value.trim() === "") return undefined;
+
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
 async function parseUrlToFilterParams(
   segments: string[],
   searchParams: Record<string, string | string[] | undefined>,
@@ -147,6 +156,18 @@ async function parseUrlToFilterParams(
   const pageRaw = typeof searchParams.page === "string" ? searchParams.page : undefined;
   const experienceRaw =
     typeof searchParams.experience === "string" ? searchParams.experience : undefined;
+  let onlinePriceMin = parseOnlinePriceParam(searchParams.online_price_min);
+  let onlinePriceMax = parseOnlinePriceParam(searchParams.online_price_max);
+
+  // Do not send an invalid range to the API when someone manually edits the URL.
+  if (
+    onlinePriceMin !== undefined &&
+    onlinePriceMax !== undefined &&
+    onlinePriceMin > onlinePriceMax
+  ) {
+    onlinePriceMin = undefined;
+    onlinePriceMax = undefined;
+  }
 
   // Languages (array or comma-separated)
   const languagesRaw = searchParams.languages;
@@ -186,6 +207,8 @@ async function parseUrlToFilterParams(
     languages: languages && languages.length > 0 ? languages : undefined,
     experience: experienceRaw,
     rating: rating && rating.length > 0 ? rating : undefined,
+    online_price_min: onlinePriceMin,
+    online_price_max: onlinePriceMax,
   };
 
   // 2. Reserved region prefix:
@@ -313,6 +336,14 @@ function buildSecondaryQuery(params: FilterParams): URLSearchParams {
     params.rating.forEach((r) => q.append("rating", r));
   }
 
+  if (params.online_price_min !== undefined) {
+    q.set("online_price_min", String(params.online_price_min));
+  }
+
+  if (params.online_price_max !== undefined) {
+    q.set("online_price_max", String(params.online_price_max));
+  }
+
   return q;
 }
 
@@ -326,7 +357,7 @@ const COUNTRY = "Österreich";
 
 // Trimis explicit către backend, ca paginarea locală să nu depindă
 // de default-ul din PublicPageNumberPagination.
-const LIST_PAGE_SIZE = 6;
+const LIST_PAGE_SIZE = 24;
 
 // Pixel limits (Google 2026 displays max ~580-600px in SERP)
 // Conservative: stop at 55 chars to be safe across all devices
@@ -629,6 +660,8 @@ export async function generateMetadata({
     parsed.params.languages ||
       parsed.params.rating ||
       parsed.params.experience ||
+      parsed.params.online_price_min !== undefined ||
+      parsed.params.online_price_max !== undefined ||
       parsed.params.sort ||
       (parsed.params.page && parsed.params.page > 1)
   );
@@ -757,7 +790,7 @@ async function FilterSidebarSection({ params, searchParams }: PageProps) {
   // ✅ Inject cities into filterStats so sidebar can resolve URL state
   const enrichedFilterStats = data.filter_stats
     ? { ...data.filter_stats, cities: ctx.cities }
-    : { cities: ctx.cities } as any;
+    : { languages: [], categories: [], experience: [], cities: ctx.cities };
 
   return (
     <FilterSidebar
@@ -774,7 +807,7 @@ async function MobileFilterBarSection({ params, searchParams }: PageProps) {
   // ✅ Inject cities into filterStats for path resolution
   const enrichedFilterStats = data.filter_stats
     ? { ...data.filter_stats, cities: ctx.cities }
-    : { cities: ctx.cities } as any;
+    : { languages: [], categories: [], experience: [], cities: ctx.cities };
 
   return (
     <MobileFilterBar
@@ -896,7 +929,7 @@ async function MainContent({ params, searchParams }: PageProps) {
         mainEntity: {
           "@type": "ItemList",
           numberOfItems: resultCount,
-          itemListElement: data.results.map((lawyer: any, index: number) => {
+          itemListElement: data.results.map((lawyer: PublicLawyerCard, index: number) => {
             const lawyerSlug = lawyer.slug || lawyer.lawyer_id;
             const lawyerUrl = `${baseUrl}/anwalt/${lawyerSlug}`;
             const ratingValue = lawyer.avg_rating ? Number(lawyer.avg_rating) : null;
@@ -989,7 +1022,7 @@ async function MainContent({ params, searchParams }: PageProps) {
 
       {/* Cards */}
       <ul className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {data.results.map((lawyer: any, index: number) => (
+        {data.results.map((lawyer: PublicLawyerCard, index: number) => (
           <LawyerCard
             key={lawyer.lawyer_id}
             lawyer_id={lawyer.lawyer_id}
@@ -1127,102 +1160,199 @@ async function MainContent({ params, searchParams }: PageProps) {
 // SKELETONS
 // =============================================================================
 
-function BreadcrumbsSkeleton() {
+function MainContentSkeleton() {
   return (
-    <div className="mb-4">
-      <div className="flex items-center gap-2">
-        <div className="h-4 w-16 bg-gray-200 rounded animate-pulse" />
-        <div className="h-4 w-4 bg-gray-200 rounded animate-pulse" />
-        <div className="h-4 w-24 bg-gray-200 rounded animate-pulse" />
+    <div aria-busy="true">
+      <div className="hidden lg:block bg-white mb-4" aria-hidden="true">
+        <div className="mb-2 h-6 w-56 rounded-[2px] border border-[#8A8A8A] bg-[#E6E6E6]" />
+        <div className="h-10 w-64 rounded-[2px] border border-[#8A8A8A] bg-[#E6E6E6]" />
       </div>
+      <LawyerListSkeleton count={24} />
     </div>
   );
 }
 
-function MainContentSkeleton() {
-  return (
-    <>
-      <div className="bg-white rounded-lg shadow-sm mb-6">
-        <div className="px-4 py-4 border-b border-gray-200">
-          <div className="flex items-center justify-between">
-            <div className="h-8 w-48 bg-linear-to-r from-gray-200 via-gray-100 to-gray-200 bg-size-[200%_100%] animate-shimmer rounded" />
-            <div className="h-5 w-24 bg-linear-to-r from-gray-200 via-gray-100 to-gray-200 bg-size-[200%_100%] animate-shimmer rounded" />
-          </div>
-        </div>
-        <div className="px-4 py-3 flex gap-3">
-          <div className="h-10 w-64 bg-linear-to-r from-gray-200 via-gray-100 to-gray-200 bg-size-[200%_100%] animate-shimmer rounded-full" />
-        </div>
-      </div>
-
-      <ul className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {Array.from({ length: 9 }).map((_, i) => (
-          <LawyerCardSkeleton key={i} />
-        ))}
-      </ul>
-
-      <div className="mt-8 flex items-center justify-center gap-2">
-        <div className="h-10 w-24 bg-linear-to-r from-gray-200 via-gray-100 to-gray-200 bg-size-[200%_100%] animate-shimmer rounded-lg" />
-        <div className="h-10 w-32 bg-linear-to-r from-gray-200 via-gray-100 to-gray-200 bg-size-[200%_100%] animate-shimmer rounded-lg" />
-        <div className="h-10 w-24 bg-linear-to-r from-gray-200 via-gray-100 to-gray-200 bg-size-[200%_100%] animate-shimmer rounded-lg" />
-      </div>
-    </>
+/**
+ * Keeps the desktop grid at its final width while filter data is streamed.
+ * It intentionally has no visual loading controls: the real sidebar replaces
+ * it once available.
+ */
+async function TopCityCarouselSection({ city }: { city: string }) {
+  const topCityRaw = await getCachedTopCityLawyers(city, 10, 3, 90);
+  const lawyers: LawyerCardUI[] = processLawyersForCarousel(topCityRaw).filter(
+    (lawyer) => lawyer.id && lawyer.name && lawyer.href
   );
-}
 
-function FilterSidebarSkeleton() {
-  return (
-    <aside className="hidden lg:flex lg:flex-[1_0_auto] lg:w-[24%]">
-      <div className="bg-white rounded-lg p-4 shadow-sm w-full sticky top-4">
-        <div className="h-6 w-16 bg-linear-to-r from-gray-200 via-gray-100 to-gray-200 bg-size-[200%_100%] animate-shimmer rounded mb-4" />
-        <div className="space-y-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <div className="h-4 w-4 bg-gray-200 rounded" />
-              <div className="h-4 w-20 bg-linear-to-r from-gray-200 via-gray-100 to-gray-200 bg-size-[200%_100%] animate-shimmer rounded" />
-            </div>
-          ))}
-        </div>
-      </div>
-    </aside>
-  );
+  if (lawyers.length === 0) return null;
+
+  return <TopCityLawyersCarousel cityLabel={city} lawyers={lawyers} />;
 }
 
 // =============================================================================
 // PAGE COMPONENT
 // =============================================================================
 
-export default function Page({ params, searchParams }: PageProps) {
+export default async function Page({ params, searchParams }: PageProps) {
+  const ctx = await resolveFilterContext(params, searchParams);
+
+  if (ctx.hasInvalidSegments) {
+    notFound();
+  }
+
+  const data = await getCachedFilteredLawyers(ctx.params);
+  const category = ctx.taxonomy.categories.find((item) => item.id === ctx.params.category_id);
+  const subcategories = ctx.taxonomy.categories.flatMap((item) =>
+    item.subcategories.map((subcategory) => ({ parentTitle: item.title, subcategory }))
+  );
+  const subcategory = subcategories.find((item) => item.subcategory.id === ctx.params.subcategory_id);
+  const breadcrumbItems = buildBreadcrumbs({
+    city: ctx.params.city,
+    categoryId: ctx.params.category_id,
+    categoryTitle: category?.title,
+    categorySlug: category?.slug ?? undefined,
+    subcategoryId: ctx.params.subcategory_id,
+    subcategoryTitle: subcategory?.subcategory.title,
+    subcategorySlug: subcategory?.subcategory.slug ?? undefined,
+  });
+
+  // Keep CollectionPage JSON-LD server-rendered for the direct, indexable URL.
+  const h = await headers();
+  const host = h.get("x-forwarded-host") || h.get("host") || "juravia.at";
+  const proto = (h.get("x-forwarded-proto") || "https").split(",")[0].trim();
+  const baseUrl = `${proto}://${host}`;
+  const canonicalPath = buildFilterPath({
+    citySlug: ctx.regionSlug ? undefined : ctx.citySlug,
+    regionSlug: ctx.regionSlug,
+    categorySlug: ctx.categorySlug,
+    subcategorySlug: ctx.subcategorySlug,
+  });
+  const regionCategoryLabel = ctx.regionName
+    ? resolveCategoryLabel(ctx.taxonomy, ctx.subcategorySlug, ctx.categorySlug)
+    : undefined;
+  const seoTitle = ctx.regionName
+    ? buildRegionTitle(ctx.regionName, data.count, regionCategoryLabel)
+    : buildPageTitle(ctx.params, ctx.taxonomy, data.count);
+  const seoDescription = ctx.regionName
+    ? buildRegionDescription(ctx.regionName, data.count)
+    : buildPageDescription(ctx.params, ctx.taxonomy, data.count);
+  const collectionJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${baseUrl}/#website`,
+        url: baseUrl,
+        name: SITE_NAME,
+        description: `Geprüfte Rechtsanwälte in ${COUNTRY} finden`,
+        inLanguage: "de-AT",
+        potentialAction: {
+          "@type": "SearchAction",
+          target: {
+            "@type": "EntryPoint",
+            urlTemplate: `${baseUrl}/rechtsanwaelte?search={search_term_string}`,
+          },
+          "query-input": "required name=search_term_string",
+        },
+        publisher: {
+          "@type": "Organization",
+          "@id": `${baseUrl}/#organization`,
+          name: SITE_NAME,
+          url: baseUrl,
+        },
+      },
+      {
+        "@type": "CollectionPage",
+        "@id": baseUrl + canonicalPath,
+        url: baseUrl + canonicalPath,
+        name: seoTitle,
+        description: seoDescription,
+        inLanguage: "de-AT",
+        isPartOf: { "@id": `${baseUrl}/#website` },
+        about: ctx.params.city
+          ? {
+              "@type": "City",
+              name: ctx.params.city,
+              containedInPlace: { "@type": "Country", name: COUNTRY },
+            }
+          : { "@type": "Country", name: COUNTRY },
+        mainEntity: {
+          "@type": "ItemList",
+          numberOfItems: data.count,
+          itemListElement: data.results.map((lawyer: PublicLawyerCard, index: number) => {
+            const lawyerSlug = lawyer.slug || lawyer.lawyer_id;
+            const lawyerUrl = `${baseUrl}/anwalt/${lawyerSlug}`;
+            const ratingValue = lawyer.avg_rating ? Number(lawyer.avg_rating) : null;
+            const reviewCount = lawyer.reviews_count || 0;
+
+            return {
+              "@type": "ListItem",
+              position: index + 1 + ((ctx.params.page ?? 1) - 1) * LIST_PAGE_SIZE,
+              item: {
+                "@type": "LegalService",
+                "@id": lawyerUrl,
+                name: lawyer.business_name,
+                url: lawyerUrl,
+                image: lawyer.avatar_url || undefined,
+                address: lawyer.address
+                  ? {
+                      "@type": "PostalAddress",
+                      streetAddress: lawyer.address,
+                      addressCountry: "AT",
+                    }
+                  : undefined,
+                areaServed: ctx.params.city
+                  ? { "@type": "City", name: ctx.params.city }
+                  : { "@type": "Country", name: COUNTRY },
+                priceRange: lawyer.price_from ? `ab ${lawyer.price_from} EUR` : undefined,
+                ...(ratingValue && reviewCount > 0
+                  ? {
+                      aggregateRating: {
+                        "@type": "AggregateRating",
+                        ratingValue: ratingValue.toFixed(1),
+                        reviewCount,
+                        bestRating: "5",
+                        worstRating: "1",
+                      },
+                    }
+                  : {}),
+              },
+            };
+          }),
+        },
+      },
+    ],
+  };
+
   return (
-    <div className="min-h-screen bg-white">
-      <div className="max-w-277.5 mx-auto">
-        <Suspense fallback={null}>
-          <MobileFilterBarSection params={params} searchParams={searchParams} />
-        </Suspense>
-
-        <Suspense fallback={null}>
-          <ActiveFiltersChipsSection params={params} searchParams={searchParams} />
-        </Suspense>
-
-        <section className="md:px-2 md:py-12">
-          <div className="hidden lg:block">
-            <Suspense fallback={<BreadcrumbsSkeleton />}>
-              <BreadcrumbsSection params={params} searchParams={searchParams} />
-            </Suspense>
+    <>
+      <Header />
+      <div className="min-h-screen bg-white">
+        <div className="max-w-277.5 mx-auto">
+          <div className="hidden lg:block md:px-2 md:pt-12">
+            <Breadcrumbs items={breadcrumbItems} />
           </div>
 
-          <div className="flex flex-col lg:flex-row lg:gap-6">
-            <Suspense fallback={<FilterSidebarSkeleton />}>
-              <FilterSidebarSection params={params} searchParams={searchParams} />
-            </Suspense>
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
+          />
 
-            <div className="w-full lg:flex-[1_1_auto] lg:min-w-0 flex flex-col">
-              <Suspense fallback={<MainContentSkeleton />}>
-                <MainContent params={params} searchParams={searchParams} />
-              </Suspense>
-            </div>
-          </div>
-        </section>
+          <LawyerListingClient
+            initialData={data}
+            initialParams={ctx.params}
+            categories={ctx.taxonomy.categories}
+            cities={ctx.cities}
+            topCityCarousel={
+              ctx.params.city ? (
+                <Suspense fallback={null}>
+                  <TopCityCarouselSection city={ctx.params.city} />
+                </Suspense>
+              ) : null
+            }
+          />
+        </div>
       </div>
-    </div>
+      <Footer />
+    </>
   );
 }

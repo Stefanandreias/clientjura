@@ -3,7 +3,8 @@
 // Source of truth for search suggestions (cities + regions) and region routing.
 // Independent of /api/public/lawyers filter_stats.
 
-import { getApiBase, jsonFetch, PUB_PREFIX } from "@/lib/services/lawyers/utilis";
+import { PUB_PREFIX } from "@/lib/services/lawyers/utilis";
+import { serverPublicJsonFetch } from "@/lib/services/public-api/server-fetch";
 
 const LOCATIONS_PREFIX = `${PUB_PREFIX}/locations`;
 
@@ -32,15 +33,13 @@ export type CityDTO = {
 const REGISTRY_REVALIDATE = 86400;
 
 export async function getRegionsRSC(): Promise<RegionDTO[]> {
-  const base = getApiBase();
-  return jsonFetch<RegionDTO[]>(`${base}${LOCATIONS_PREFIX}/regions/`, {
+  return serverPublicJsonFetch<RegionDTO[]>(`${LOCATIONS_PREFIX}/regions/`, {
     next: { revalidate: REGISTRY_REVALIDATE, tags: ["public-locations"] },
   });
 }
 
 export async function getCitiesRSC(): Promise<CityDTO[]> {
-  const base = getApiBase();
-  return jsonFetch<CityDTO[]>(`${base}${LOCATIONS_PREFIX}/cities/`, {
+  return serverPublicJsonFetch<CityDTO[]>(`${LOCATIONS_PREFIX}/cities/`, {
     next: { revalidate: REGISTRY_REVALIDATE, tags: ["public-locations"] },
   });
 }
@@ -72,9 +71,8 @@ export type LocationSearchOptions = {
 const SEARCH_OPTIONS_REVALIDATE = 600;
 
 export async function getLocationSearchOptionsRSC(): Promise<LocationSearchOptions> {
-  const base = getApiBase();
-  return jsonFetch<LocationSearchOptions>(
-    `${base}${LOCATIONS_PREFIX}/search-options/`,
+  return serverPublicJsonFetch<LocationSearchOptions>(
+    `${LOCATIONS_PREFIX}/search-options/`,
     {
       next: {
         revalidate: SEARCH_OPTIONS_REVALIDATE,
@@ -107,8 +105,7 @@ export type RegionSeo = {
 const REGIONS_SEO_REVALIDATE = 600;
 
 export async function getRegionsSeoRSC(): Promise<RegionSeo[]> {
-  const base = getApiBase();
-  return jsonFetch<RegionSeo[]>(`${base}${LOCATIONS_PREFIX}/regions-seo/`, {
+  return serverPublicJsonFetch<RegionSeo[]>(`${LOCATIONS_PREFIX}/regions-seo/`, {
     next: {
       revalidate: REGIONS_SEO_REVALIDATE,
       tags: ["public-regions-seo"],

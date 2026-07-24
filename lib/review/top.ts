@@ -1,7 +1,8 @@
 // lib/review/top.ts
 
-import { getApiBase, jsonFetch, normalizeCity } from "./utils";
+import { getApiBase, normalizeCity } from "./utils";
 import type { LawyerTopEntry } from "./types";
+import { serverPublicJsonFetchUrl } from "@/lib/services/public-api/server-fetch";
 
 const PREFIX = "/api/reviews";
 
@@ -33,8 +34,11 @@ export async function getTopGlobal(
   if (params?.window_days != null) qs.set("window_days", String(params.window_days));
 
   const url = `${apiBase}${PREFIX}/top/global/?${qs.toString()}`;
-  return jsonFetch<LawyerTopEntry[]>(url, {
-    next: { revalidate: fetchOptions?.revalidate ?? 300 },
+  return serverPublicJsonFetchUrl<LawyerTopEntry[]>(url, {
+    next: {
+      revalidate: fetchOptions?.revalidate ?? 300,
+      tags: ["top-lawyers-global"],
+    },
   });
 }
 
@@ -64,7 +68,10 @@ export async function getTopCity(
   if (params?.window_days != null) qs.set("window_days", String(params.window_days));
 
   const url = `${apiBase}${PREFIX}/top/city/?${qs.toString()}`;
-  return jsonFetch<LawyerTopEntry[]>(url, {
-    next: { revalidate: fetchOptions?.revalidate ?? 300 },
+  return serverPublicJsonFetchUrl<LawyerTopEntry[]>(url, {
+    next: {
+      revalidate: fetchOptions?.revalidate ?? 300,
+      tags: ["top-lawyers-city"],
+    },
   });
 }

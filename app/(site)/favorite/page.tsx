@@ -62,9 +62,7 @@ export default function FavoritePage() {
         setIsLoading(true);
 
         const idsParam = favorites.join(",");
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/api/public/lawyers?ids=${idsParam}`
-        );
+        const response = await fetch(`/api/site/public/lawyers?ids=${idsParam}`);
 
         if (!response.ok) {
           throw new Error("Failed to fetch lawyers");

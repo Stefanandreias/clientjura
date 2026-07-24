@@ -3,11 +3,12 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 interface SortMobileModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onNavigate?: (url: string) => void;
 }
 
 type SortValue = "relevance" | "price_from" | "-price_from";
@@ -18,8 +19,9 @@ const sortOptions: { value: SortValue; label: string }[] = [
   { value: "price_from", label: "Niedrigster Preis" },
 ];
 
-export function SortMobileModal({ isOpen, onClose }: SortMobileModalProps) {
+export function SortMobileModal({ isOpen, onClose, onNavigate }: SortMobileModalProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
 
   // determinăm sort-ul curent din URL
@@ -62,7 +64,14 @@ export function SortMobileModal({ isOpen, onClose }: SortMobileModalProps) {
     // resetăm pagina la 1
     params.delete("page");
 
-    router.push(`?${params.toString()}`, { scroll: false });
+    const query = params.toString();
+    const url = query ? `${pathname}?${query}` : pathname;
+
+    if (onNavigate) {
+      onNavigate(url);
+    } else {
+      router.push(url, { scroll: false });
+    }
 
     onClose();
   };

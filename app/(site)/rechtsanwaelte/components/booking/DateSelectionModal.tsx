@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { 
+import {
   Dialog, 
   DialogContent, 
   DialogHeader, 
@@ -10,7 +10,8 @@ import {
   DialogClose 
 } from "@/components/ui/dialog";
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, ChevronRight, Loader2, Clock, X } from 'lucide-react';
+import { BusyIndicator } from '@/components/ui/busy-indicator';
+import { ChevronLeft, ChevronRight, Clock, X } from 'lucide-react';
 import { 
   format, 
   startOfMonth, 
@@ -274,7 +275,7 @@ export default function DateSelectionModal({
 
                 {isLoadingSlots ? (
                     <div className="flex justify-center items-center h-35">
-                        <Loader2 className="w-8 h-8 text-black animate-spin" />
+                        <BusyIndicator delay={0} size="M" />
                     </div>
                 ) : availableSlots.length > 0 ? (
                     <div className="grid grid-cols-4 gap-2 content-start">

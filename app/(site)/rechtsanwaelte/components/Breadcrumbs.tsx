@@ -59,12 +59,12 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
                 {item.href && !isLast ? (
                   <Link
                     href={item.href}
-                    className="text-broadscrumbs hover:underline transition-colors"
+                    className="text-focus hover:underline transition-colors"
                   >
                     {item.label}
                   </Link>
                 ) : (
-                  <span className="text-broadscrumbs font-medium">
+                  <span className="text-text-primary font-medium">
                     {item.label}
                   </span>
                 )}

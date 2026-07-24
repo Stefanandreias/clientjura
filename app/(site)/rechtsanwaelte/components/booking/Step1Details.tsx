@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { User, Mail, Phone, Video, MapPin, Check, ArrowRight, Loader2, X } from 'lucide-react';
+import { BusyIndicator } from '@/components/ui/busy-indicator';
+import { User, Mail, Phone, Video, MapPin, Check, ArrowRight, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface Step1Props {
@@ -277,7 +278,7 @@ export default function Step1Details({
             >
                 {isSubmitting ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <BusyIndicator delay={0} size="S" />
                     Wird verarbeitet...
                   </>
                 ) : (

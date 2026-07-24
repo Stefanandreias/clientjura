@@ -4,7 +4,8 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
-import { Loader2, Clock, AlertCircle, ArrowLeft, Tag, CheckCircle2 } from 'lucide-react';
+import { Clock, AlertCircle, ArrowLeft, Tag, CheckCircle2 } from 'lucide-react';
+import { BusyIndicator } from '@/components/ui/busy-indicator';
 import { toast } from 'sonner';
 import {
   createAppointment,
@@ -313,7 +314,7 @@ function PaymentForm({
           >
             {isProcessing ? (
               <>
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <BusyIndicator delay={0} size="S" />
                 Wird verarbeitet...
               </>
             ) : (
@@ -497,7 +498,7 @@ export default function Step2Payment({
     return (
       <div className="bg-white rounded-xl border border-gray-200 p-8">
         <div className="flex flex-col items-center justify-center py-12">
-          <Loader2 className="w-12 h-12 text-blue-600 animate-spin mb-4" />
+          <BusyIndicator className="mb-4" delay={0} size="M" />
           <h3 className="text-lg font-semibold text-gray-900 mb-2">
             Wir bereiten die Zahlung vor...
           </h3>
@@ -579,7 +580,7 @@ export default function Step2Payment({
                   disabled={!voucherCode.trim() || isApplyingVoucher || !!appliedCode}
                   className="bg-gray-900 hover:bg-black text-white px-6 py-3 rounded-lg text-sm font-bold disabled:opacity-50 transition-colors flex items-center justify-center min-w-30"
               >
-                  {isApplyingVoucher ? <Loader2 className="w-5 h-5 animate-spin" /> : (appliedCode ? 'Angewendet' : 'Anwenden')}
+                  {isApplyingVoucher ? <BusyIndicator delay={0} size="S" /> : (appliedCode ? 'Angewendet' : 'Anwenden')}
               </button>
           </div>
           {appliedCode && (

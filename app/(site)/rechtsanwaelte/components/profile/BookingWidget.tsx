@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { ChevronLeft, ChevronRight, Loader2, CalendarX, ShieldCheck, AlertCircle } from 'lucide-react';
+import { BusyIndicator } from '@/components/ui/busy-indicator';
+import { ChevronLeft, ChevronRight, CalendarX, ShieldCheck, AlertCircle } from 'lucide-react';
 import { getLawyerAvailability, isTimeSlotBooked } from '@/lib/services/lawyers/availability';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
@@ -333,7 +334,7 @@ export default function BookingWidget({ lawyerId, className = '', pricePerSessio
             <ScrollArea className="h-full w-full p-3">
                 {isLoading && (
                     <div className="absolute inset-0 bg-white/90 z-20 flex flex-col items-center justify-center">
-                        <Loader2 className="w-6 h-6 text-green-500 animate-spin" />
+                        <BusyIndicator delay={0} size="M" />
                     </div>
                 )}
 

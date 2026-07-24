@@ -8,7 +8,7 @@ type AboutSectionProps = {
   bio?: string | null;
 };
 
-const MAX_COLLAPSED_HEIGHT = 130; // Maximum height before showing "Read more"
+const MAX_COLLAPSED_HEIGHT = 225; // Maximum height before showing "Read more"
 
 export function AboutSection({ bio }: AboutSectionProps) {
   const [isOpen, setIsOpen] = useState(false);

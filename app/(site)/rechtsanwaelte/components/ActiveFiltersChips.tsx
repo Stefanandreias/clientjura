@@ -4,7 +4,7 @@
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useMemo, useCallback, useTransition } from "react";
 import type { PublicCategory } from "@/lib/services/lawyers/types";
-import { buildListUrl } from "@/lib/url/build-list-url";
+import { buildListUrl, parseListSort } from "@/lib/url/build-list-url";
 import { parseFilterSegmentsWithRegion } from "@/lib/url/parse-filters";
 
 interface ActiveFiltersChipsProps {
@@ -15,6 +15,9 @@ interface ActiveFiltersChipsProps {
    */
   cities?: string[];
   taxonomyCategories?: PublicCategory[];
+  /** Client-side listing controller. Falls back to Next navigation elsewhere. */
+  onNavigate?: (url: string) => void;
+  isLoading?: boolean;
 }
 
 const EXPERIENCE_LABELS: Record<string, string> = {
@@ -43,11 +46,27 @@ export function ActiveFiltersChips({
   categoryLabels,
   cities = [],
   taxonomyCategories = [],
+  onNavigate,
+  isLoading = false,
 }: ActiveFiltersChipsProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
+
+  const navigate = useCallback(
+    (url: string) => {
+      if (onNavigate) {
+        onNavigate(url);
+        return;
+      }
+
+      startTransition(() => {
+        router.push(url, { scroll: false });
+      });
+    },
+    [onNavigate, router]
+  );
 
   // Build minimal taxonomy for parser
   const taxonomyForParse = useMemo(
@@ -82,7 +101,6 @@ export function ActiveFiltersChips({
     () => searchParams.getAll("rating").slice().sort((a, b) => Number(b) - Number(a)),
     [searchParams]
   );
-
   const hasAny = useMemo(
     () =>
       languages.length > 0 ||
@@ -102,11 +120,9 @@ export function ActiveFiltersChips({
       const qs = params.toString();
       const url = qs ? `${pathname}?${qs}` : pathname;
 
-      startTransition(() => {
-        router.push(url, { scroll: false });
-      });
+      navigate(url);
     },
-    [searchParams, pathname, router]
+    [searchParams, pathname, navigate]
   );
 
   // Remove language (query)
@@ -156,13 +172,13 @@ export function ActiveFiltersChips({
         ? searchParams.getAll("languages")
         : searchParams.get("languages")?.split(",").filter(Boolean),
       experience: searchParams.get("experience") || undefined,
-      sort: (searchParams.get("sort") as any) || undefined,
+      onlinePriceMin: searchParams.get("online_price_min") || undefined,
+      onlinePriceMax: searchParams.get("online_price_max") || undefined,
+      sort: parseListSort(searchParams.get("sort")),
     });
 
-    startTransition(() => {
-      router.push(url, { scroll: false });
-    });
-  }, [pathState.regionSlug, pathState.city, searchParams, router]);
+    navigate(url);
+  }, [pathState.regionSlug, pathState.city, searchParams, navigate]);
 
   // Resolve category label
   const activeCategoryChip = useMemo(() => {
@@ -176,9 +192,8 @@ export function ActiveFiltersChips({
   return (
     <div className="lg:hidden bg-white px-4 pb-4">
       <div
-        className={`flex flex-wrap gap-2 transition-opacity duration-200 ${
-          isPending ? "opacity-50 pointer-events-none" : "opacity-100"
-        }`}
+        aria-busy={isPending || isLoading}
+        className={`flex flex-wrap gap-2 ${isPending || isLoading ? "pointer-events-none" : ""}`}
       >
         {/* Languages (query) */}
         {languages.map((language) => (

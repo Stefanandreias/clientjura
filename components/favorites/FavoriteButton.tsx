@@ -219,7 +219,7 @@ export function FavoriteButton({
             )}
           </button>
         </TooltipTrigger>
-        <TooltipContent className="bg-black text-white text-[14px] px-2 py-1">
+        <TooltipContent className="rounded-[4px] bg-black px-2 py-1 text-[14px] text-white">
           Speichern
         </TooltipContent>
       </Tooltip>

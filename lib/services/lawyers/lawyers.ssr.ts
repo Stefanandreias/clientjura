@@ -1,6 +1,7 @@
 // lib/services/lawyers/lawyers.ssr.ts
-import qs from "query-string";
-import { getApiBase, jsonFetch, PUB_PREFIX } from "./utilis";
+import qs, { type StringifiableRecord } from "query-string";
+import { getApiBase, PUB_PREFIX } from "./utilis";
+import { serverPublicJsonFetch } from "@/lib/services/public-api/server-fetch";
 import type {
   LawyerSearchParams,
   Paginated,
@@ -19,11 +20,10 @@ import type {
  * - experience
  * - languages (repetat: ?languages=Romana&languages=Rusa)
  */
-export function buildPublicLawyersUrl(params: LawyerSearchParams) {
-  const base = getApiBase();
-  const url = `${base}${PUB_PREFIX}/lawyers`;
+export function buildPublicLawyersPath(params: LawyerSearchParams) {
+  const url = `${PUB_PREFIX}/lawyers`;
 
-  const query: Record<string, any> = {};
+  const query: StringifiableRecord = {};
 
   if (params.city) query.city = params.city;
   if (params.category_id) query.category_id = params.category_id;
@@ -38,6 +38,14 @@ export function buildPublicLawyersUrl(params: LawyerSearchParams) {
   if (typeof params.page_size === "number") query.page_size = params.page_size;
 
   if (params.experience) query.experience = params.experience;
+
+  if (typeof params.online_price_min === "number") {
+    query.online_price_min = params.online_price_min;
+  }
+
+  if (typeof params.online_price_max === "number") {
+    query.online_price_max = params.online_price_max;
+  }
 
   if (params.languages && params.languages.length > 0) {
     // Backend-ul folosește params.getlist("languages"), deci merge foarte bine arrayFormat: "repeat"
@@ -61,6 +69,10 @@ export function buildPublicLawyersUrl(params: LawyerSearchParams) {
   return queryString ? `${url}?${queryString}` : url;
 }
 
+export function buildPublicLawyersUrl(params: LawyerSearchParams) {
+  return `${getApiBase()}${buildPublicLawyersPath(params)}`;
+}
+
 /**
  * SSR/RSC – listă publică de avocați cu filtre (pentru pagini de tip listing / rezultate).
  * Cache scurt (5 minute), aliniat cu Cache-Control-ul din backend.
@@ -68,9 +80,9 @@ export function buildPublicLawyersUrl(params: LawyerSearchParams) {
 export async function getPublicLawyersRSC(
   params: LawyerSearchParams
 ): Promise<Paginated<PublicLawyerCard>> {
-  const url = buildPublicLawyersUrl(params);
+  const path = buildPublicLawyersPath(params);
 
-  return jsonFetch<Paginated<PublicLawyerCard>>(url, {
+  return serverPublicJsonFetch<Paginated<PublicLawyerCard>>(path, {
     next: {
       revalidate: 180,            // 3 minute (TTL standard carusel homepage)
       tags: ["public-lawyers"],
@@ -97,10 +109,7 @@ export type NewLawyersResponse = {
  * (seed = data Europe/Vienna), deci `revalidate` scurt e suficient.
  */
 export async function getNewLawyersRSC(): Promise<NewLawyersResponse> {
-  const base = getApiBase();
-  const url = `${base}${PUB_PREFIX}/lawyers/new/`;
-
-  return jsonFetch<NewLawyersResponse>(url, {
+  return serverPublicJsonFetch<NewLawyersResponse>(`${PUB_PREFIX}/lawyers/new/`, {
     next: {
       revalidate: 180, // 3 minute (TTL standard carusel homepage)
       tags: ["public-lawyers-new"],
@@ -111,10 +120,7 @@ export async function getNewLawyersRSC(): Promise<NewLawyersResponse> {
 export async function getPublicLawyerProfileRSC(
   lawyerId: string
 ): Promise<PublicLawyerProfile> {
-  const base = getApiBase();
-  const url = `${base}${PUB_PREFIX}/lawyers/${lawyerId}/`;
-
-  return jsonFetch<PublicLawyerProfile>(url, {
+  return serverPublicJsonFetch<PublicLawyerProfile>(`${PUB_PREFIX}/lawyers/${lawyerId}/`, {
     next: {
       revalidate: 300,                // 5 minute – la fel ca lista
       tags: ["public-lawyer-profile"], // poți rafina ulterior per avocat
@@ -126,10 +132,7 @@ export async function getPublicLawyerProfileRSC(
 export async function getPublicLawyerProfileBySlugRSC(
   slug: string
 ): Promise<PublicLawyerProfile> {
-  const base = getApiBase();
-  const url = `${base}${PUB_PREFIX}/lawyers/slug/${slug}/`;
-
-  return jsonFetch<PublicLawyerProfile>(url, {
+  return serverPublicJsonFetch<PublicLawyerProfile>(`${PUB_PREFIX}/lawyers/slug/${slug}/`, {
     next: {
       revalidate: 300,                 // 5 minute
       tags: ["public-lawyer-profile"], // poți rafina mai târziu per slug
